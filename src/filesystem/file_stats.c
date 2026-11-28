@@ -15,6 +15,7 @@
 #define STATS_RETRIEVAL_SUCCESS 0
 #define DEFAULT_TARGET_BUFFER_SIZE 128
 #define MAX_SAFE_TARGET_BUFFER_SIZE ((SIZE_MAX - 1) / 2)
+#define IDENTITY_BUCKET_COUNT 256
 
 struct s_file_stats
 {
@@ -28,8 +29,6 @@ struct s_file_stats
     nlink_t link_count;
     uid_t author_id;
     gid_t group_id;
-    char *author;
-    char *group;
     off_t size;
     t_device device;
     t_date modification_date;
@@ -38,6 +37,16 @@ struct s_file_stats
     int target_retrieval_attempted;
     int target_retrieval_failed;
 };
+
+typedef struct s_cached_identity
+{
+    uintmax_t id;
+    char *name;
+    struct s_cached_identity *next;
+} t_cached_identity;
+
+static t_cached_identity *author_cache[IDENTITY_BUCKET_COUNT];
+static t_cached_identity *group_cache[IDENTITY_BUCKET_COUNT];
 
 typedef enum e_acl_xattr_status
 {
@@ -347,11 +356,56 @@ nlink_t file_stats_get_link_count(const t_file_stats *file_stats)
     return file_stats->link_count;
 }
 
-static char *get_name_or_id(const char *name, const int id)
+static const char *lookup_author_name(const uintmax_t id)
 {
-    if (name == NULL)
-        return ft_safe_itoa(id);
-    return ft_safe_strdup(name);
+    const struct passwd *author = getpwuid((uid_t)id);
+    return author == NULL ? NULL : author->pw_name;
+}
+
+static const char *lookup_group_name(const uintmax_t id)
+{
+    const struct group *group = getgrgid((gid_t)id);
+    return group == NULL ? NULL : group->gr_name;
+}
+
+static const char *get_cached_identity(t_cached_identity **cache, const uintmax_t id,
+    const char *(*lookup_name)(uintmax_t))
+{
+    t_cached_identity **bucket = &cache[id % IDENTITY_BUCKET_COUNT];
+
+    for (const t_cached_identity *entry = *bucket; entry != NULL; entry = entry->next)
+    {
+        if (entry->id == id)
+            return entry->name;
+    }
+
+    t_cached_identity *entry = ft_safe_calloc(1, sizeof(*entry));
+    const char *name = lookup_name(id);
+    entry->id = id;
+    entry->name = name == NULL ? ft_safe_itoa((int)id) : ft_safe_strdup(name);
+    entry->next = *bucket;
+    *bucket = entry;
+    return entry->name;
+}
+
+static void clear_identity_cache(t_cached_identity **cache)
+{
+    for (size_t i = 0; i < IDENTITY_BUCKET_COUNT; i++)
+    {
+        while (cache[i] != NULL)
+        {
+            t_cached_identity *entry = cache[i];
+            cache[i] = entry->next;
+            free(entry->name);
+            free(entry);
+        }
+    }
+}
+
+void file_stats_clear_identity_cache(void)
+{
+    clear_identity_cache(author_cache);
+    clear_identity_cache(group_cache);
 }
 
 const char *file_stats_get_author(t_file_stats *stats)
@@ -359,16 +413,7 @@ const char *file_stats_get_author(t_file_stats *stats)
     if (stats == NULL)
         return NULL;
 
-    if (stats->author != NULL)
-        return stats->author;
-
-    const struct passwd *author = getpwuid(stats->author_id);
-    const char *name = NULL;
-    if (author != NULL)
-        name = author->pw_name;
-    stats->author = get_name_or_id(name, (int)stats->author_id);
-
-    return stats->author;
+    return get_cached_identity(author_cache, stats->author_id, lookup_author_name);
 }
 
 const char *file_stats_get_group(t_file_stats *stats)
@@ -376,16 +421,7 @@ const char *file_stats_get_group(t_file_stats *stats)
     if (stats == NULL)
         return NULL;
 
-    if (stats->group != NULL)
-        return stats->group;
-
-    const struct group *group = getgrgid(stats->group_id);
-    const char *name = NULL;
-    if (group != NULL)
-        name = group->gr_name;
-    stats->group = get_name_or_id(name, (int)stats->group_id);
-
-    return stats->group;
+    return get_cached_identity(group_cache, stats->group_id, lookup_group_name);
 }
 
 off_t file_stats_get_size(const t_file_stats *file_stats)
@@ -446,8 +482,6 @@ void file_stats_destroy(t_file_stats **file_stats)
 
     free((*file_stats)->file_name);
     free((*file_stats)->target);
-    free((*file_stats)->author);
-    free((*file_stats)->group);
     free(*file_stats);
     *file_stats = NULL;
 }

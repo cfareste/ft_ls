@@ -1,9 +1,4 @@
 TODO:
-1. No computar syscalls si no es necesario
-   - syscalls:
-        - isatty / ioctl
-2. Caché de getpwuid y getgrgid
-
 
 
 TODO Para mejorar siguientes proyectos:

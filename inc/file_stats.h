@@ -54,6 +54,7 @@ int file_stats_acl_retrieval_failed(const t_file_stats *file_stats);
 unsigned long file_stats_get_link_count(const t_file_stats *file_stats);
 const char *file_stats_get_author(t_file_stats *stats);
 const char *file_stats_get_group(t_file_stats *stats);
+void file_stats_clear_identity_cache(void);
 long file_stats_get_size(const t_file_stats *file_stats);
 t_device file_stats_get_device(const t_file_stats *file_stats);
 t_date file_stats_get_modification_date(const t_file_stats *file_stats);

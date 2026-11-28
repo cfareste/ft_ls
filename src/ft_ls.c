@@ -1,4 +1,5 @@
 #include "application.h"
+#include "file_stats.h"
 
 int	main(const int argc, const char **argv)
 {
@@ -9,5 +10,6 @@ int	main(const int argc, const char **argv)
 
 	parsed_arguments_destroy(&parsed_arguments);
 	result_destroy(&parsing_arguments_result);
+	file_stats_clear_identity_cache();
 	return result;
 }
