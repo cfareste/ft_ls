@@ -218,9 +218,9 @@ static void initialize_stats(t_file_stats *file_stats, const char *file_path, co
         file_stats->device.major = major(stats->st_rdev);
         file_stats->device.minor = minor(stats->st_rdev);
     }
-    file_stats->modification_date = date_from_time(stats->st_mtime);
+    file_stats->modification_date.timestamp = stats->st_mtime;
     file_stats->modification_date.nanoseconds = stats->st_mtim.tv_nsec;
-    file_stats->access_date = date_from_time(stats->st_atime);
+    file_stats->access_date.timestamp = stats->st_atime;
     file_stats->access_date.nanoseconds = stats->st_atim.tv_nsec;
 }
 

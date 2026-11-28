@@ -76,12 +76,8 @@ static void should_create_a_file_entry_from_stats(void)
     CU_ASSERT_EQUAL(file_entry_get_size(entry), 12345);
     CU_ASSERT_EQUAL(device.major, 12);
     CU_ASSERT_EQUAL(device.minor, 34);
-    CU_ASSERT_EQUAL(modification_date.day, 12);
-    CU_ASSERT_EQUAL(modification_date.month, 10);
-    CU_ASSERT_EQUAL(modification_date.year, 2024);
-    CU_ASSERT_EQUAL(modification_date.hour, 14);
-    CU_ASSERT_EQUAL(modification_date.minute, 10);
-    CU_ASSERT_EQUAL(modification_date.second, 42);
+    CU_ASSERT_EQUAL(modification_date.timestamp, vfs_mock_make_timestamp(12, 10, 2024, 14, 10, 42));
+    CU_ASSERT_EQUAL(modification_date.month, 0);
     CU_ASSERT_EQUAL(modification_date.nanoseconds, 456);
     CU_ASSERT_EQUAL(access_date.timestamp, vfs_mock_make_timestamp(3, 5, 2023, 9, 8, 7));
     CU_ASSERT_EQUAL(access_date.nanoseconds, 123);

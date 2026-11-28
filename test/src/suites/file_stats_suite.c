@@ -519,18 +519,10 @@ static void should_return_the_modification_date_for_a_file_and_directory(void)
     const t_date file_date = file_stats_get_modification_date(file_stats);
     const t_date directory_date = file_stats_get_modification_date(directory_stats);
 
-    CU_ASSERT_EQUAL(file_date.day, 10);
-    CU_ASSERT_EQUAL(file_date.month, 5);
-    CU_ASSERT_EQUAL(file_date.year, 2024);
-    CU_ASSERT_EQUAL(file_date.hour, 8);
-    CU_ASSERT_EQUAL(file_date.minute, 9);
-    CU_ASSERT_EQUAL(file_date.second, 10);
-    CU_ASSERT_EQUAL(directory_date.day, 21);
-    CU_ASSERT_EQUAL(directory_date.month, 11);
-    CU_ASSERT_EQUAL(directory_date.year, 2023);
-    CU_ASSERT_EQUAL(directory_date.hour, 18);
-    CU_ASSERT_EQUAL(directory_date.minute, 19);
-    CU_ASSERT_EQUAL(directory_date.second, 20);
+    CU_ASSERT_EQUAL(file_date.timestamp, vfs_mock_make_timestamp(10, 5, 2024, 8, 9, 10));
+    CU_ASSERT_EQUAL(directory_date.timestamp, vfs_mock_make_timestamp(21, 11, 2023, 18, 19, 20));
+    CU_ASSERT_EQUAL(file_date.month, 0);
+    CU_ASSERT_EQUAL(directory_date.month, 0);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&file_stats);
@@ -899,7 +891,7 @@ static void should_retain_access_and_modification_dates_with_nanoseconds(void)
     const t_date modification_date = file_stats_get_modification_date(stats);
 
     CU_ASSERT_EQUAL(access_date.timestamp, accessed);
-    CU_ASSERT_EQUAL(access_date.year, 2024);
+    CU_ASSERT_EQUAL(access_date.month, 0);
     CU_ASSERT_EQUAL(access_date.nanoseconds, 123);
     CU_ASSERT_EQUAL(modification_date.timestamp, modified);
     CU_ASSERT_EQUAL(modification_date.nanoseconds, 456);

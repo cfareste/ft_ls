@@ -713,7 +713,8 @@ static void should_sort_file_operands_by_modification_time_with_ascii_name_ties_
 
     CU_ASSERT_TRUE(result_has_succeed(parsed_arguments_result));
     CU_ASSERT_STRING_EQUAL(non_directory_file_operands[0], "new");
-    CU_ASSERT_EQUAL(file_stats_get_modification_date(non_directory_file_operands_stats[0]).year, 2025);
+    CU_ASSERT_EQUAL(file_stats_get_modification_date(non_directory_file_operands_stats[0]).timestamp,
+        vfs_mock_make_timestamp(1, 1, 2025, 0, 0, 0));
     CU_ASSERT_STRING_EQUAL(non_directory_file_operands[1], "same_a");
     CU_ASSERT_STRING_EQUAL(non_directory_file_operands[2], "same_z");
     CU_ASSERT_STRING_EQUAL(non_directory_file_operands[3], "old");
@@ -1359,9 +1360,12 @@ static void should_preserve_each_operand_group_order_when_U_option_is_active(voi
     CU_ASSERT_STRING_EQUAL(directories[1], "dir_z");
     CU_ASSERT_STRING_EQUAL(directories[2], "dir_a");
     CU_ASSERT_PTR_NULL(directories[3]);
-    CU_ASSERT_EQUAL(file_stats_get_modification_date(stats[0]).year, 2024);
-    CU_ASSERT_EQUAL(file_stats_get_modification_date(stats[1]).year, 2025);
-    CU_ASSERT_EQUAL(file_stats_get_modification_date(stats[2]).year, 2020);
+    CU_ASSERT_EQUAL(file_stats_get_modification_date(stats[0]).timestamp,
+        vfs_mock_make_timestamp(1, 1, 2024, 0, 0, 0));
+    CU_ASSERT_EQUAL(file_stats_get_modification_date(stats[1]).timestamp,
+        vfs_mock_make_timestamp(1, 1, 2025, 0, 0, 0));
+    CU_ASSERT_EQUAL(file_stats_get_modification_date(stats[2]).timestamp,
+        vfs_mock_make_timestamp(1, 1, 2020, 0, 0, 0));
 }
 
 static void should_sort_file_and_directory_operands_by_access_time_with_ut(void)
