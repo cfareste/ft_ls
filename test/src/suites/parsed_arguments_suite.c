@@ -941,6 +941,7 @@ static void should_return_true_for_stdout_terminal_if_stdout_is_a_terminal(void)
     get_parsed_arguments_result(0, arguments);
 
     CU_ASSERT_TRUE(parsed_arguments_is_stdout_a_tty(sut));
+    CU_ASSERT_EQUAL(parsed_arguments_get_format(sut), FORMAT_COLUMNS);
 }
 
 static void should_return_false_for_stdout_terminal_if_stdout_is_not_a_terminal(void)
@@ -951,6 +952,7 @@ static void should_return_false_for_stdout_terminal_if_stdout_is_not_a_terminal(
     get_parsed_arguments_result(0, arguments);
 
     CU_ASSERT_FALSE(parsed_arguments_is_stdout_a_tty(sut));
+    CU_ASSERT_EQUAL(parsed_arguments_get_format(sut), FORMAT_SINGLE_COLUMN);
 }
 
 static void should_return_false_for_stdout_terminal_if_NULL_parsed_arguments_are_passed(void)

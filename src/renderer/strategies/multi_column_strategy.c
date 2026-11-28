@@ -15,8 +15,11 @@ typedef struct s_column_info
     size_t *col_arr;
 } t_column_info;
 
-static size_t get_terminal_width(void)
+static size_t get_terminal_width(const t_parsed_arguments *parsed_arguments)
 {
+    if (!parsed_arguments_is_stdout_a_tty(parsed_arguments))
+        return DEFAULT_TERMINAL_WIDTH;
+
     const size_t width = terminal_get_stdout_width();
 
     return width == 0 ? DEFAULT_TERMINAL_WIDTH : width;
@@ -144,7 +147,7 @@ void multi_column_strategy(const t_parsed_arguments *parsed_arguments, const t_f
     if (file_count == 0)
         return;
 
-    const size_t terminal_width = get_terminal_width();
+    const size_t terminal_width = get_terminal_width(parsed_arguments);
     const size_t maximum_column_count = get_maximum_column_count(file_count, terminal_width);
     t_column_info *column_infos = ft_safe_calloc(maximum_column_count, sizeof(t_column_info));
 

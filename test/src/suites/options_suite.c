@@ -8,7 +8,7 @@
 static void should_resolve_defaults_without_options(void)
 {
     const char *arguments[] = { "file", NULL };
-    const t_parsed_options result = options_parse(arguments, 0);
+    const t_parsed_options result = options_parse(arguments);
 
     CU_ASSERT_EQUAL(result.invalid_option, '\0');
     CU_ASSERT_EQUAL(result.options_amount, 0);
@@ -24,20 +24,20 @@ static void should_resolve_defaults_without_options(void)
     CU_ASSERT_FALSE(result.options.color_files);
 }
 
-static void should_default_to_columns_on_a_terminal(void)
+static void should_resolve_defaults_for_null_arguments(void)
 {
-    const t_parsed_options result = options_parse(NULL, 1);
+    const t_parsed_options result = options_parse(NULL);
 
     CU_ASSERT_EQUAL(result.invalid_option, '\0');
     CU_ASSERT_EQUAL(result.options_amount, 0);
-    CU_ASSERT_EQUAL(result.options.format, FORMAT_COLUMNS);
+    CU_ASSERT_EQUAL(result.options.format, FORMAT_SINGLE_COLUMN);
     CU_ASSERT_EQUAL(result.options.sort_type, SORT_NAME);
 }
 
 static void should_accumulate_independent_settings_and_count_option_arguments(void)
 {
     const char *arguments[] = { "-Raltr", "file", "--color", NULL };
-    const t_parsed_options result = options_parse(arguments, 1);
+    const t_parsed_options result = options_parse(arguments);
 
     CU_ASSERT_EQUAL(result.invalid_option, '\0');
     CU_ASSERT_EQUAL(result.options_amount, 2);
@@ -56,8 +56,8 @@ static void should_use_the_last_explicit_format_and_preserve_owner_preference(vo
 {
     const char *columns[] = { "-lg", "-C", NULL };
     const char *long_without_owner[] = { "-Cgl", NULL };
-    const t_parsed_options column_result = options_parse(columns, 0);
-    const t_parsed_options long_result = options_parse(long_without_owner, 0);
+    const t_parsed_options column_result = options_parse(columns);
+    const t_parsed_options long_result = options_parse(long_without_owner);
 
     CU_ASSERT_EQUAL(column_result.invalid_option, '\0');
     CU_ASSERT_EQUAL(column_result.options.format, FORMAT_COLUMNS);
@@ -93,7 +93,7 @@ static void should_resolve_explicit_and_implicit_time_sorting(void)
     for (unsigned int i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
         const char *arguments[] = { cases[i].flags, NULL };
-        const t_parsed_options result = options_parse(arguments, 0);
+        const t_parsed_options result = options_parse(arguments);
 
         CU_ASSERT_EQUAL(result.invalid_option, '\0');
         CU_ASSERT_EQUAL(result.options.sort_type, cases[i].sort_type);
@@ -105,8 +105,8 @@ static void should_apply_f_settings_including_when_sort_is_overridden(void)
 {
     const char *arguments[] = { "-lf", "--color", "-t", NULL };
     const char *f_arguments[] = { "-f", NULL };
-    const t_parsed_options result = options_parse(arguments, 0);
-    const t_parsed_options f_result = options_parse(f_arguments, 0);
+    const t_parsed_options result = options_parse(arguments);
+    const t_parsed_options f_result = options_parse(f_arguments);
 
     CU_ASSERT_EQUAL(result.invalid_option, '\0');
     CU_ASSERT_EQUAL(result.options.format, FORMAT_LONG);
@@ -123,8 +123,8 @@ static void should_disable_recursion_and_dereferencing_for_immediate_directories
 {
     const char *first[] = { "-d", "-RC", NULL };
     const char *last[] = { "-Rd", NULL };
-    const t_parsed_options first_result = options_parse(first, 0);
-    const t_parsed_options last_result = options_parse(last, 0);
+    const t_parsed_options first_result = options_parse(first);
+    const t_parsed_options last_result = options_parse(last);
 
     CU_ASSERT_EQUAL(first_result.invalid_option, '\0');
     CU_ASSERT_TRUE(first_result.options.immediate_dirs);
@@ -139,7 +139,7 @@ static void should_disable_recursion_and_dereferencing_for_immediate_directories
 static void should_count_only_the_option_when_a_lone_dash_is_also_passed(void)
 {
     const char *arguments[] = { "-", "-l", NULL };
-    const t_parsed_options result = options_parse(arguments, 0);
+    const t_parsed_options result = options_parse(arguments);
 
     CU_ASSERT_EQUAL(result.invalid_option, '\0');
     CU_ASSERT_EQUAL(result.options_amount, 1);
@@ -149,7 +149,7 @@ static void should_count_only_the_option_when_a_lone_dash_is_also_passed(void)
 static void should_return_the_first_unsupported_option_character(void)
 {
     const char *arguments[] = { "-laX", "-z", NULL };
-    const t_parsed_options result = options_parse(arguments, 0);
+    const t_parsed_options result = options_parse(arguments);
 
     CU_ASSERT_EQUAL(result.invalid_option, 'X');
 }
@@ -162,7 +162,7 @@ void register_options_suite(void)
         return ;
 
     CU_add_test(suite, "should_resolve_defaults_without_options", should_resolve_defaults_without_options);
-    CU_add_test(suite, "should_default_to_columns_on_a_terminal", should_default_to_columns_on_a_terminal);
+    CU_add_test(suite, "should_resolve_defaults_for_null_arguments", should_resolve_defaults_for_null_arguments);
     CU_add_test(suite, "should_accumulate_independent_settings_and_count_option_arguments", should_accumulate_independent_settings_and_count_option_arguments);
     CU_add_test(suite, "should_use_the_last_explicit_format_and_preserve_owner_preference", should_use_the_last_explicit_format_and_preserve_owner_preference);
     CU_add_test(suite, "should_resolve_explicit_and_implicit_time_sorting", should_resolve_explicit_and_implicit_time_sorting);

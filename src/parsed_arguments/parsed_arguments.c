@@ -202,8 +202,7 @@ t_result *parse_arguments(const int num_of_arguments, const char **arguments)
     if (num_of_arguments < 0 || arguments == NULL)
         return NULL;
 
-    const int stdout_is_terminal = terminal_stdout_is_terminal();
-    const t_parsed_options option_result = options_parse(arguments, stdout_is_terminal);
+    const t_parsed_options option_result = options_parse(arguments);
     if (option_result.invalid_option != '\0')
     {
         report_invalid_option(option_result.invalid_option);
@@ -212,8 +211,10 @@ t_result *parse_arguments(const int num_of_arguments, const char **arguments)
 
     t_parsed_arguments *parsed_arguments = ft_safe_calloc(1, sizeof(t_parsed_arguments));
 
-    parsed_arguments->stdout_is_terminal = stdout_is_terminal;
     parsed_arguments->options = option_result.options;
+    parsed_arguments->stdout_is_terminal = parsed_arguments->options.format != FORMAT_LONG && terminal_stdout_is_terminal();
+    if (parsed_arguments->stdout_is_terminal)
+        parsed_arguments->options.format = FORMAT_COLUMNS;
     const int num_of_file_operands = num_of_arguments - option_result.options_amount;
     const char *failed_advanced_metadata_operand = initialize_file_operands(parsed_arguments, num_of_file_operands, arguments);
     prepare_operand_groups(parsed_arguments);

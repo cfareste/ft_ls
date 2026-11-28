@@ -166,11 +166,14 @@ static void should_print_entries_column_by_column_within_the_terminal_width(void
     const char *names[] = { "a", "b", "c", "d", "e", "f" };
     t_file_entry_array *entries = file_entry_array_create();
 
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(9);
+    const char *args[] = { "-C", NULL };
+    get_parsed_arguments_result(1, args);
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
         file_entry_array_push(entries, file_entry_create(names[i]));
 
-    multi_column_strategy(NULL, entries);
+    multi_column_strategy(parsed_arguments, entries);
 
     CU_ASSERT(verify_that_the_output_printed_is(
         "a  c  e\n"
@@ -183,11 +186,14 @@ static void should_account_for_different_column_widths_when_selecting_a_layout(v
     const char *names[] = { "a", "12345", "c", "d" };
     t_file_entry_array *entries = file_entry_array_create();
 
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(12);
+    const char *args[] = { "-C", NULL };
+    get_parsed_arguments_result(1, args);
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
         file_entry_array_push(entries, file_entry_create(names[i]));
 
-    multi_column_strategy(NULL, entries);
+    multi_column_strategy(parsed_arguments, entries);
 
     CU_ASSERT(verify_that_the_output_printed_is(
         "a      c\n"
