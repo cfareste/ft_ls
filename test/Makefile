@@ -27,6 +27,8 @@ CCFLAGS += -g -Wall -Wextra -Werror -Wpedantic -fsanitize=address \
 		   -Dft_printf=printf_mock -Dft_fprintf=fprintf_mock
 COVERAGE_FLAGS = -fprofile-arcs -ftest-coverage
 
+MOCK_CPPFLAGS = -U_FORTIFY_SOURCE
+
 
 #----DIRS----#
 BIN_DIR = bin/
@@ -147,7 +149,7 @@ $(NAME): $(OBJS) $(CUNIT_LIB)
 $(BIN_DIR)%.o: %.c Makefile
 	@printf "$(CYAN)Compiling test: $(PINK)$(notdir $<)...$(RESET)\n"
 	@mkdir -p $(BIN_DIR)
-	@$(CC) $(CCFLAGS) $(INCLUDES) -MMD -c $< -o $@
+	@$(CC) $(CCFLAGS) $(MOCK_CPPFLAGS) $(INCLUDES) -MMD -c $< -o $@
 
 $(CUNIT_LIB): $(CUNIT_ROOT)/CMakeLists.txt
 	@printf "$(CYAN)Configuring CUnit with CMake...$(RESET)\n"
