@@ -43,6 +43,7 @@ const char *file_entry_get_link_target(const t_file_entry *entry);
 void file_entry_set_link_target(t_file_entry *entry, const char *target);
 const t_file_entry *file_entry_array_get_at(const t_file_entry_array *file_entry_array, unsigned int index);
 void file_entry_array_push(t_file_entry_array *array, t_file_entry *entry);
+void file_entry_array_update_widths_from_stats(t_file_entry_array *array, t_file_stats *stats, int retrieve_author);
 unsigned int file_entry_array_get_length(const t_file_entry_array *file_entry_array);
 int file_entry_array_has_acl(const t_file_entry_array *file_entry_array);
 long file_entry_array_get_total_blocks(const t_file_entry_array *file_entry_array);
