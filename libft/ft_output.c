@@ -44,7 +44,7 @@ int ft_output_flush(void)
     return 0;
 }
 
-ssize_t ft_output_write(int fd, const char *data, size_t length)
+long ft_output_write(int fd, const char *data, unsigned long length)
 {
     size_t remaining = length;
 
