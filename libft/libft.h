@@ -13,6 +13,8 @@
 #ifndef LIBFT_H
 # define LIBFT_H
 
+# include <sys/types.h>
+
 # ifndef BUFFER_SIZE
 #  define BUFFER_SIZE 50
 # endif
@@ -104,6 +106,9 @@ typedef struct s_ft_printf_flags
 	int fd;
 }	t_ft_printf_flags;
 
+void	ft_output_enable_buffering(void);
+ssize_t	ft_output_write(int fd, const char *data, size_t length);
+int		ft_output_flush(void);
 int		ft_printf(char const *str, ...);
 int		ft_fprintf(int fd, char const *str, ...);
 int		print_raw_char(int fd, char c);

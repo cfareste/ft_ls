@@ -91,16 +91,11 @@ static size_t get_unsigned_number_width(unsigned long number)
     return width;
 }
 
-static void print_padding(const size_t width)
-{
-    for (size_t i = 0; i < width; i++)
-        ft_printf(" ");
-}
 
 static void print_alignment_padding(const size_t column_width, const size_t value_width)
 {
     if (column_width > value_width)
-        print_padding(column_width - value_width);
+        render_padding(column_width - value_width);
 }
 
 static t_column_widths get_column_widths(const t_file_entry_array *entries, const int show_author)

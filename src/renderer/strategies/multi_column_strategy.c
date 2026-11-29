@@ -110,11 +110,6 @@ static size_t get_last_column_with_entry(const unsigned int file_count, const si
     return 0;
 }
 
-static void print_spaces(const size_t count)
-{
-    for (size_t i = 0; i < count; i++)
-        ft_printf(" ");
-}
 
 static void print_entries_in_columns(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array, const unsigned int file_count, const size_t column_count, const size_t *column_widths)
 {
@@ -132,7 +127,7 @@ static void print_entries_in_columns(const t_parsed_arguments *parsed_arguments,
 
             render_colors_print_name(parsed_arguments, entry);
             if (column < last_column)
-                print_spaces(column_widths[column] - ft_strlen(name) + COLUMN_SEPARATOR_WIDTH);
+                render_padding(column_widths[column] - ft_strlen(name) + COLUMN_SEPARATOR_WIDTH);
         }
         ft_printf("\n");
     }
