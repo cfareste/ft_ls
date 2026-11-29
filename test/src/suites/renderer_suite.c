@@ -166,11 +166,14 @@ static void should_print_entries_column_by_column_within_the_terminal_width(void
     const char *names[] = { "a", "b", "c", "d", "e", "f" };
     t_file_entry_array *entries = file_entry_array_create();
 
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(9);
+    const char *args[] = { "-C", NULL };
+    get_parsed_arguments_result(1, args);
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
         file_entry_array_push(entries, file_entry_create(names[i]));
 
-    multi_column_strategy(NULL, entries);
+    multi_column_strategy(parsed_arguments, entries);
 
     CU_ASSERT(verify_that_the_output_printed_is(
         "a  c  e\n"
@@ -183,11 +186,14 @@ static void should_account_for_different_column_widths_when_selecting_a_layout(v
     const char *names[] = { "a", "12345", "c", "d" };
     t_file_entry_array *entries = file_entry_array_create();
 
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(12);
+    const char *args[] = { "-C", NULL };
+    get_parsed_arguments_result(1, args);
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
         file_entry_array_push(entries, file_entry_create(names[i]));
 
-    multi_column_strategy(NULL, entries);
+    multi_column_strategy(parsed_arguments, entries);
 
     CU_ASSERT(verify_that_the_output_printed_is(
         "a      c\n"
@@ -215,8 +221,7 @@ static void should_print_the_long_format_block_total_when_the_strategy_is_called
 static void should_render_successful_and_failed_entries_when_long_format_strategy_is_called_directly(void)
 {
     const t_date date = {
-        .day = 1, .month = 1, .year = 2100, .hour = 0, .minute = 0,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0)
     };
     t_file_entry_array *entries = file_entry_array_create();
 
@@ -677,7 +682,7 @@ static void should_render_one_entry_with_long_format(void)
     file_entry_set_group(entry, "developers");
     file_entry_set_size(entry, 1024);
     file_entry_set_modification_date(entry, (t_date){
-        .day = 12, .month = 12, .year = 2100, .hour = 12, .minute = 30, .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(12, 12, 2100, 12, 30, 0)
     });
     file_entry_array_push(file_entry_array, entry);
     t_render_context *context = render_context_create(parsed_arguments);
@@ -729,8 +734,7 @@ static void should_render_entries_in_long_format_aligned(void)
     get_parsed_arguments_result(3, args);
     t_file_entry_array *file_entry_array = file_entry_array_create();
     const t_date modification_date = {
-        .day = 1, .month = 1, .year = 2100, .hour = 0, .minute = 0,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0)
     };
     t_file_entry *first_entry = create_entry("alpha", FILE_TYPE_REGULAR,
                                              PERM_NONE, 1, "alice", "staff", 10,
@@ -769,8 +773,7 @@ static void should_render_missing_author_and_group_as_question_marks(void)
     const char *args[] = { "-l", "missing-author", "missing-group", "valid", NULL };
     get_parsed_arguments_result(4, args);
     const t_date modification_date = {
-        .day = 1, .month = 1, .year = 2100, .hour = 0, .minute = 0,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0)
     };
     t_file_entry_array *entries = file_entry_array_create();
     file_entry_array_push(entries, create_entry(
@@ -834,8 +837,7 @@ static void should_align_one_failed_entry_with_successful_entries_in_long_format
     const char *args[] = { "-l", "broken", "valid", NULL };
     get_parsed_arguments_result(3, args);
     const t_date modification_date = {
-        .day = 1, .month = 1, .year = 2100, .hour = 0, .minute = 0,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0)
     };
     t_file_entry_array *entries = file_entry_array_create();
     t_file_entry *valid_entry = create_entry(
@@ -873,8 +875,7 @@ static void should_align_multiple_failed_entries_with_successful_entries_in_long
     };
     get_parsed_arguments_result(5, args);
     const t_date modification_date = {
-        .day = 1, .month = 1, .year = 2100, .hour = 0, .minute = 0,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0)
     };
     t_file_entry_array *entries = file_entry_array_create();
     t_file_entry *valid_entry = create_entry(
@@ -913,31 +914,25 @@ static void should_render_directory_prefix_and_aligned_long_format_entries(void)
     get_parsed_arguments_result(2, args);
     t_file_entry_array *file_entry_array = file_entry_array_create();
     const t_date january_first = {
-        .day = 1, .month = 1, .year = 2100, .hour = 0, .minute = 0,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0)
     };
     const t_date february_twelfth = {
-        .day = 12, .month = 2, .year = 2100, .hour = 9, .minute = 5,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(12, 2, 2100, 9, 5, 0)
     };
     const t_date march_ninth = {
-        .day = 9, .month = 3, .year = 2100, .hour = 23, .minute = 59,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(9, 3, 2100, 23, 59, 0)
     };
     const t_date april_thirtieth = {
-        .day = 30, .month = 4, .year = 2100, .hour = 10, .minute = 7,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(30, 4, 2100, 10, 7, 0)
     };
     const t_date may_third = {
-        .day = 3, .month = 5, .year = 2100, .hour = 1, .minute = 2,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(3, 5, 2100, 1, 2, 0)
     };
     const t_date june_twenty_first = {
-        .day = 21, .month = 6, .year = 2100, .hour = 12, .minute = 34,
-        .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(21, 6, 2100, 12, 34, 0)
     };
     const t_date old_december_thirty_first = {
-        .day = 31, .month = 12, .year = 1969, .timestamp = 1
+        .timestamp = vfs_mock_make_timestamp(31, 12, 1969, 0, 0, 0)
     };
     t_file_entry *regular_entry = create_entry("regular", FILE_TYPE_REGULAR,
                                                PERM_OWNER_READ | PERM_OWNER_WRITE |
@@ -1029,10 +1024,10 @@ static void should_render_entries_with_setuid_in_long_format(void)
     t_file_entry_array *file_entry_array = file_entry_array_create();
     file_entry_array_push(file_entry_array, create_entry("file", FILE_TYPE_REGULAR, permissions, 1,
                                                          "user", "group", 1,
-                                                         (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 }));
+                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
     file_entry_array_push(file_entry_array, create_entry("file2", FILE_TYPE_REGULAR, PERM_SETUID, 1,
                                                          "user", "group", 1,
-                                                         (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 }));
+                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
     t_render_context *context = render_context_create(parsed_arguments);
 
     render_entries(context, file_entry_array);
@@ -1064,10 +1059,10 @@ static void should_render_entries_with_setgid_in_long_format(void)
     t_file_entry_array *file_entry_array = file_entry_array_create();
     file_entry_array_push(file_entry_array, create_entry("file", FILE_TYPE_REGULAR, permissions, 1,
                                                          "user", "group", 1,
-                                                         (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 }));
+                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
     file_entry_array_push(file_entry_array, create_entry("file2", FILE_TYPE_REGULAR, PERM_SETGID, 1,
                                                          "user", "group", 1,
-                                                         (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 }));
+                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
     t_render_context *context = render_context_create(parsed_arguments);
 
     render_entries(context, file_entry_array);
@@ -1099,10 +1094,10 @@ static void should_render_entries_with_sticky_bit_in_long_format(void)
     t_file_entry_array *file_entry_array = file_entry_array_create();
     file_entry_array_push(file_entry_array, create_entry("file", FILE_TYPE_REGULAR, permissions, 1,
                                                          "user", "group", 1,
-                                                         (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 }));
+                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
     file_entry_array_push(file_entry_array, create_entry("file2", FILE_TYPE_REGULAR, PERM_STICKY, 1,
                                                          "user", "group", 1,
-                                                         (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 }));
+                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
     t_render_context *context = render_context_create(parsed_arguments);
 
     render_entries(context, file_entry_array);
@@ -1125,16 +1120,16 @@ static void should_render_acl_markers_for_all_entries_when_any_entry_has_acl(voi
     t_file_entry_array *entries = file_entry_array_create();
     t_file_entry *none_entry = create_entry("none", FILE_TYPE_REGULAR, permissions, 1,
                                             "user", "group", 1,
-                                            (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 });
+                                            (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
     t_file_entry *unknown_entry = create_entry("unknown", FILE_TYPE_REGULAR, permissions, 1,
                                                "user", "group", 1,
-                                               (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 });
+                                               (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
     t_file_entry *selinux_entry = create_entry("selinux", FILE_TYPE_REGULAR, permissions, 1,
                                                "user", "group", 1,
-                                               (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 });
+                                               (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
     t_file_entry *acl_entry = create_entry("acl", FILE_TYPE_REGULAR, permissions, 1,
                                            "user", "group", 1,
-                                           (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 });
+                                           (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
     file_entry_set_acl_type(unknown_entry, FILE_ACL_UNKNOWN);
     file_entry_set_acl_type(selinux_entry, FILE_ACL_SELINUX_ONLY);
     file_entry_set_acl_type(acl_entry, FILE_ACL_REAL);
@@ -1175,13 +1170,13 @@ static void should_render_char_and_block_devices_in_long_format(void)
     t_file_entry_array *file_entry_array = file_entry_array_create();
     t_file_entry *regular_entry = create_entry("regular-file", FILE_TYPE_REGULAR, PERM_NONE, 1,
                                                "user", "group", 1024,
-                                               (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 });
+                                               (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
     t_file_entry *char_device_entry = create_entry("char-device", FILE_TYPE_CHARDEVICE, PERM_NONE, 1,
                                                    "user", "group", 1024,
-                                                   (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 });
+                                                   (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
     t_file_entry *block_device_entry = create_entry("block-device", FILE_TYPE_BLOCKDEVICE, PERM_NONE, 1,
                                                     "user", "group", 2048,
-                                                    (t_date){ .day = 1, .month = 1, .year = 2100, .timestamp = 4102444800 });
+                                                    (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
     file_entry_set_device(char_device_entry, (t_device){ .major = 12, .minor = 34 });
     file_entry_set_device(block_device_entry, (t_device){ .major = 56, .minor = 78 });
     file_entry_array_push(file_entry_array, regular_entry);
@@ -1218,8 +1213,7 @@ static void should_render_an_old_modification_file_in_long_format(void)
     file_entry_array_push(file_entry_array, create_entry("file", FILE_TYPE_REGULAR,
                                                          PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_GROUP_READ | PERM_OTHER_READ,
                                                          2, "bob", "developers", 1024,
-                                                         (t_date){ .day = 12, .month = 12, .year = 2025,
-                                                                   .hour = 12, .minute = 30, .timestamp = 1 }));
+                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(12, 12, 2025, 12, 30, 0) }));
     t_render_context *context = render_context_create(parsed_arguments);
 
     render_entries(context, file_entry_array);
@@ -1244,8 +1238,7 @@ static void should_render_a_symlink_name_with_its_target_in_long_format(void)
     get_parsed_arguments_result(3, args);
 
     const t_date modification_date = {
-        .day = 12, .month = 12, .year = 2100,
-        .hour = 12, .minute = 30, .timestamp = 4102444800
+        .timestamp = vfs_mock_make_timestamp(12, 12, 2100, 12, 30, 0)
     };
     t_file_entry_array *file_entry_array = file_entry_array_create();
     file_entry_array_push(file_entry_array, create_entry("file", FILE_TYPE_REGULAR,

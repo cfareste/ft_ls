@@ -9,14 +9,17 @@
 struct s_file_entry
 {
     char *name;
+    size_t name_length;
     char *path;
     long blocks;
     t_permissions permissions;
     t_file_type type;
     t_file_acl_type acl_type;
     unsigned long link_count;
-    char *author;
-    char *group;
+    const char *author;
+    const char *group;
+    int owns_author;
+    int owns_group;
     long size;
     t_device device;
     t_date modification_date;
@@ -95,7 +98,6 @@ t_file_entry *file_entry_create(const char *file_name)
 
     t_file_entry *file_entry = ft_safe_calloc(1, sizeof(t_file_entry));
     file_entry_set_name(file_entry, file_name);
-    file_entry_set_path(file_entry, file_name);
     file_entry->blocks = 0;
     file_entry->permissions = PERM_NONE;
     file_entry->type = FILE_TYPE_UNKNOWN;
@@ -108,8 +110,14 @@ t_file_entry *file_entry_create_from_stats(const char *file_name, t_file_stats *
 {
     t_file_entry *file_entry = file_entry_create(file_name);
 
+    file_entry_set_metadata_from_stats(file_entry, file_stats);
+    return file_entry;
+}
+
+void file_entry_set_metadata_from_stats(t_file_entry *file_entry, const t_file_stats *file_stats)
+{
     if (file_entry == NULL || file_stats == NULL)
-        return file_entry;
+        return;
 
     file_entry_set_blocks(file_entry, file_stats_get_blocks(file_stats));
     file_entry_set_permissions(file_entry, file_stats_get_permissions(file_stats));
@@ -119,8 +127,6 @@ t_file_entry *file_entry_create_from_stats(const char *file_name, t_file_stats *
     file_entry_set_device(file_entry, file_stats_get_device(file_stats));
     file_entry_set_modification_date(file_entry, file_stats_get_modification_date(file_stats));
     file_entry->access_date = file_stats_get_access_date(file_stats);
-
-    return file_entry;
 }
 
 void file_entry_set_advanced_metadata_from_stats(t_file_entry *entry, t_file_stats *file_stats, const int retrieve_author)
@@ -129,8 +135,16 @@ void file_entry_set_advanced_metadata_from_stats(t_file_entry *entry, t_file_sta
         return;
 
     if (retrieve_author)
-        file_entry_set_author(entry, file_stats_get_author(file_stats));
-    file_entry_set_group(entry, file_stats_get_group(file_stats));
+    {
+        if (entry->owns_author)
+            free((void *)entry->author);
+        entry->author = file_stats_get_author(file_stats);
+        entry->owns_author = 0;
+    }
+    if (entry->owns_group)
+        free((void *)entry->group);
+    entry->group = file_stats_get_group(file_stats);
+    entry->owns_group = 0;
     file_entry_set_link_target(entry, file_stats_get_target_pointed_by_link(file_stats));
     file_entry_set_acl_type(entry, file_stats_get_acl_type(file_stats));
 }
@@ -155,13 +169,26 @@ const char *file_entry_get_name(const t_file_entry *file_entry)
     return file_entry->name;
 }
 
+size_t file_entry_get_name_length(const t_file_entry *file_entry)
+{
+    return file_entry == NULL ? 0 : file_entry->name_length;
+}
+
 void file_entry_set_name(t_file_entry *entry, const char *name)
 {
     if (entry == NULL || !ft_is_valid_path(name))
         return;
 
-    free(entry->name);
-    entry->name = ft_safe_strdup(name);
+    const size_t length = ft_strlen(name);
+    char *copy = ft_safe_calloc(length + 1, sizeof(char));
+    ft_memcpy(copy, name, length);
+
+    if (entry->path == NULL)
+        entry->path = entry->name;
+    else
+        free(entry->name);
+    entry->name = copy;
+    entry->name_length = length;
 }
 
 const char *file_entry_get_path(const t_file_entry *file_entry)
@@ -169,7 +196,7 @@ const char *file_entry_get_path(const t_file_entry *file_entry)
     if (file_entry == NULL)
         return NULL;
 
-    return file_entry->path;
+    return file_entry->path == NULL ? file_entry->name : file_entry->path;
 }
 
 void file_entry_set_path(t_file_entry *entry, const char *path)
@@ -177,8 +204,19 @@ void file_entry_set_path(t_file_entry *entry, const char *path)
     if (entry == NULL || !ft_is_valid_path(path))
         return;
 
+    file_entry_take_path(entry, ft_safe_strdup(path));
+}
+
+void file_entry_take_path(t_file_entry *entry, char *path)
+{
+    if (entry == NULL)
+    {
+        free(path);
+        return;
+    }
+
     free(entry->path);
-    entry->path = ft_safe_strdup(path);
+    entry->path = path;
 }
 
 long file_entry_get_blocks(const t_file_entry *entry)
@@ -274,8 +312,11 @@ void file_entry_set_author(t_file_entry *entry, const char *author)
     if (entry == NULL || author == NULL)
         return ;
 
-    free(entry->author);
-    entry->author = ft_safe_strdup(author);
+    char *copy = ft_safe_strdup(author);
+    if (entry->owns_author)
+        free((void *)entry->author);
+    entry->author = copy;
+    entry->owns_author = 1;
 }
 
 const char *file_entry_get_group(const t_file_entry *entry)
@@ -291,8 +332,11 @@ void file_entry_set_group(t_file_entry *entry, const char *group)
     if (entry == NULL || group == NULL)
         return ;
 
-    free(entry->group);
-    entry->group = ft_safe_strdup(group);
+    char *copy = ft_safe_strdup(group);
+    if (entry->owns_group)
+        free((void *)entry->group);
+    entry->group = copy;
+    entry->owns_group = 1;
 }
 
 long file_entry_get_size(const t_file_entry *entry)
@@ -509,8 +553,10 @@ void file_entry_destroy(t_file_entry **file_entry)
 
     free((*file_entry)->name);
     free((*file_entry)->path);
-    free((*file_entry)->author);
-    free((*file_entry)->group);
+    if ((*file_entry)->owns_author)
+        free((void *)(*file_entry)->author);
+    if ((*file_entry)->owns_group)
+        free((void *)(*file_entry)->group);
     free((*file_entry)->target);
     free((*file_entry));
     *file_entry = NULL;

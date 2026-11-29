@@ -23,5 +23,5 @@ typedef struct s_parsed_options
     char invalid_option;
 } t_parsed_options;
 
-t_parsed_options options_parse(const char **arguments, int stdout_is_terminal);
+t_parsed_options options_parse(const char **arguments);
 int options_is_option_argument(const char *argument);

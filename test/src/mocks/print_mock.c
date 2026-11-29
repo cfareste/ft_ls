@@ -11,14 +11,18 @@ static char printing_buffer[BUFFER_COUNT][PRINT_BUFFER_SIZE];
 
 static void print_error(const char *expected, const char *actual, const int fd)
 {
+    long written = 0;
     const char *fd_channel = fd == STDOUT_FILENO ? "STDOUT" : "STDERR";
-    write(STDERR_FILENO, "\n|-* ", 5);
-    write(STDERR_FILENO, fd_channel, ft_strlen(fd_channel));
-    write(STDERR_FILENO, " Failed *-|\n\nExpected:\n-----\n", 29);
-    write(STDERR_FILENO, expected, ft_strlen(expected));
-    write(STDERR_FILENO, "-----\n\nActual:\n-----\n", 21);
-    write(STDERR_FILENO, actual, ft_strlen(actual));
-    write(STDERR_FILENO, "-----\n\n|-------------------|\n\n", 30);
+
+    written += write(STDERR_FILENO, "\n|-* ", 5);
+    written += write(STDERR_FILENO, fd_channel, ft_strlen(fd_channel));
+    written += write(STDERR_FILENO, " Failed *-|\n\nExpected:\n-----\n", 29);
+    written += write(STDERR_FILENO, expected, ft_strlen(expected));
+    written += write(STDERR_FILENO, "-----\n\nActual:\n-----\n", 21);
+    written += write(STDERR_FILENO, actual, ft_strlen(actual));
+    written += write(STDERR_FILENO, "-----\n\n|-------------------|\n\n", 30);
+
+    (void) written;
 }
 
 int printf_mock(const char *str, ...)

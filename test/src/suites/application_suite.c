@@ -5460,6 +5460,7 @@ static void should_print_current_directory_in_columns_at_80_columns(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(80);
 
     const char *arguments[] = { "-C", NULL };
@@ -5480,6 +5481,7 @@ static void should_print_twelve_operands_in_columns_at_40_columns(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(40);
 
     const char *arguments[] = { "-C", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", NULL };
@@ -5498,6 +5500,7 @@ static void should_print_five_operands_in_columns_at_20_columns(void)
         MOCK_FILE("e"), MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(20);
 
     const char *arguments[] = { "-C", "a", "b", "c", "d", "e", NULL };
@@ -5518,6 +5521,7 @@ static void should_fall_back_to_one_column_for_long_names_at_50_columns(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(50);
 
     const char *arguments[] = { "-C", "file_short", "file_medium_length", "file_very_long_name_for_testing_columns", NULL };
@@ -5543,6 +5547,7 @@ static void should_render_mixed_file_and_directory_operands_in_columns_at_40_col
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(40);
 
     const char *arguments[] = { "-C", "a", "b", "dir_normal", NULL };
@@ -5573,6 +5578,7 @@ static void should_print_multiple_directory_contents_in_columns_at_60_columns(vo
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(60);
 
     const char *arguments[] = { "-C", "dir_normal", "dir_many", NULL };
@@ -5596,6 +5602,7 @@ static void should_print_a_single_regular_operand_in_columns_at_80_columns(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(80);
 
     const char *arguments[] = { "-C", "a", NULL };
@@ -5615,6 +5622,7 @@ static void should_wrap_columns_at_a_narrow_terminal_width(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
+    MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(9);
 
     const char *arguments[] = { "-C", "a", "b", "c", "d", "e", "f", NULL };

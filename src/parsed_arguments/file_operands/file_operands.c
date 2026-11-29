@@ -67,7 +67,7 @@ static int file_operand_matches_category(const t_file_type file_type, const t_fi
     return file_type != FILE_TYPE_DIRECTORY && file_type != FILE_TYPE_UNKNOWN;
 }
 
-static char **get_file_operands_by_category(char **file_operands, t_file_stats **file_operands_stats, const int has_implicit_default_operand, const t_file_operand_category category)
+static char **get_file_operands_by_category(char **file_operands, t_file_stats **file_operands_stats, const int has_implicit_default_operand, const t_file_operand_category category, t_file_stats ***matching_stats)
 {
     unsigned int matching_operands_count = 0;
 
@@ -79,6 +79,8 @@ static char **get_file_operands_by_category(char **file_operands, t_file_stats *
     }
 
     char **matching_file_operands = ft_safe_calloc(matching_operands_count + 1, sizeof(char *));
+    if (matching_stats != NULL)
+        *matching_stats = ft_safe_calloc(matching_operands_count + 1, sizeof(**matching_stats));
     unsigned int matching_operand_index = 0;
 
     for (unsigned int i = 0; file_operands[i] != NULL; i++)
@@ -88,6 +90,8 @@ static char **get_file_operands_by_category(char **file_operands, t_file_stats *
             continue ;
 
         matching_file_operands[matching_operand_index] = ft_safe_strdup(file_operands[i]);
+        if (matching_stats != NULL)
+            (*matching_stats)[matching_operand_index] = file_operands_stats[i];
         matching_operand_index++;
     }
 
@@ -113,26 +117,26 @@ t_file_stats **file_operands_get_stats(const int num_of_file_operands, char **fi
     return get_stats_from_file_operands(num_of_file_operands, file_operands, follow_symlinks);
 }
 
-char **file_operands_get_accessible(char **file_operands, t_file_stats **file_operands_stats)
+char **file_operands_get_accessible(char **file_operands, t_file_stats **file_operands_stats, t_file_stats ***matching_stats)
 {
     if (file_operands == NULL || file_operands_stats == NULL)
         return NULL;
 
-    return get_file_operands_by_category(file_operands, file_operands_stats, 0, FILE_OPERAND_ACCESSIBLE);
+    return get_file_operands_by_category(file_operands, file_operands_stats, 0, FILE_OPERAND_ACCESSIBLE, matching_stats);
 }
 
-char **file_operands_get_non_directory(char **file_operands, t_file_stats **file_operands_stats, const int has_implicit_default_operand)
+char **file_operands_get_non_directory(char **file_operands, t_file_stats **file_operands_stats, const int has_implicit_default_operand, t_file_stats ***matching_stats)
 {
     if (file_operands == NULL || file_operands_stats == NULL)
         return NULL;
 
-    return get_file_operands_by_category(file_operands, file_operands_stats, has_implicit_default_operand, FILE_OPERAND_NON_DIRECTORY);
+    return get_file_operands_by_category(file_operands, file_operands_stats, has_implicit_default_operand, FILE_OPERAND_NON_DIRECTORY, matching_stats);
 }
 
-char **file_operands_get_directory(char **file_operands, t_file_stats **file_operands_stats, const int has_implicit_default_operand)
+char **file_operands_get_directory(char **file_operands, t_file_stats **file_operands_stats, const int has_implicit_default_operand, t_file_stats ***matching_stats)
 {
     if (file_operands == NULL || file_operands_stats == NULL)
         return NULL;
 
-    return get_file_operands_by_category(file_operands, file_operands_stats, has_implicit_default_operand, FILE_OPERAND_DIRECTORY);
+    return get_file_operands_by_category(file_operands, file_operands_stats, has_implicit_default_operand, FILE_OPERAND_DIRECTORY, matching_stats);
 }

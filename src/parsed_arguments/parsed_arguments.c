@@ -1,8 +1,8 @@
 #include <stdlib.h>
-#include <unistd.h>
 #include "parsed_arguments.h"
 #include "options.h"
 #include "file_operands.h"
+#include "terminal.h"
 #include "sorter.h"
 #include "error_reporter.h"
 #include "libft.h"
@@ -114,27 +114,6 @@ static const char *initialize_file_operands(t_parsed_arguments *parsed_arguments
     return NULL;
 }
 
-static t_file_stats **get_operand_group_stats(const t_parsed_arguments *parsed_arguments, char **group_operands)
-{
-    const int count = ft_str_matrix_length(group_operands);
-
-    t_file_stats **group_stats = ft_safe_calloc(count + 1, sizeof(t_file_stats *));
-
-    for (int group_index = 0; group_index < count; group_index++)
-    {
-        const char *name = group_operands[group_index];
-        for (int source_index = 0; parsed_arguments->file_operands[source_index] != NULL; source_index++)
-        {
-            if (ft_are_string_equals(name, parsed_arguments->file_operands[source_index]))
-            {
-                group_stats[group_index] = parsed_arguments->file_operands_stats[source_index];
-                break;
-            }
-        }
-    }
-    return group_stats;
-}
-
 static void sort_file_operand_group(char **operands, t_file_stats **operands_stats,
     const t_parsed_arguments *parsed_arguments, const t_comparator_fn comparator)
 {
@@ -147,7 +126,7 @@ static void sort_file_operand_group(char **operands, t_file_stats **operands_sta
     for (int i = 0; i < count; i++)
     {
         entries[i].name = operands[i];
-        entries[i].stats = operands_stats[i];
+        entries[i].stats = operands_stats == NULL ? NULL : operands_stats[i];
         entries_to_sort[i] = &entries[i];
     }
 
@@ -157,7 +136,8 @@ static void sort_file_operand_group(char **operands, t_file_stats **operands_sta
     {
         const t_file_operand_sort_entry *entry = entries_to_sort[i];
         operands[i] = entry->name;
-        operands_stats[i] = entry->stats;
+        if (operands_stats != NULL)
+            operands_stats[i] = entry->stats;
     }
     free(entries_to_sort);
     free(entries);
@@ -169,13 +149,16 @@ static void prepare_operand_groups(t_parsed_arguments *parsed_arguments)
     t_file_stats **stats = parsed_arguments->file_operands_stats;
     const int has_default_operand = parsed_arguments->has_implicit_default_operand;
     const int immediate_dirs = parsed_arguments->options.immediate_dirs;
+    t_file_stats **file_stats;
+    t_file_stats **directory_stats = NULL;
+    t_file_stats ***directory_stats_out =
+        parsed_arguments->options.sort_type == SORT_TIME ? &directory_stats : NULL;
     char **files = immediate_dirs
-        ? file_operands_get_accessible(operands, stats)
-        : file_operands_get_non_directory(operands, stats, has_default_operand);
+        ? file_operands_get_accessible(operands, stats, &file_stats)
+        : file_operands_get_non_directory(operands, stats, has_default_operand, &file_stats);
     char **directories = immediate_dirs
         ? ft_safe_calloc(1, sizeof(char *))
-        : file_operands_get_directory(operands, stats, has_default_operand);
-    t_file_stats **file_stats = get_operand_group_stats(parsed_arguments, files);
+        : file_operands_get_directory(operands, stats, has_default_operand, directory_stats_out);
 
     parsed_arguments->non_directory_file_operands = files;
     parsed_arguments->non_directory_file_operands_stats = file_stats;
@@ -189,7 +172,6 @@ static void prepare_operand_groups(t_parsed_arguments *parsed_arguments)
         comparator = parsed_arguments->options.time_type == TIME_ATIME
             ? compare_file_operand_entries_by_access_time
             : compare_file_operand_entries_by_modification_time;
-    t_file_stats **directory_stats = get_operand_group_stats(parsed_arguments, directories);
 
     sort_file_operand_group(files, file_stats, parsed_arguments, comparator);
     sort_file_operand_group(directories, directory_stats, parsed_arguments, comparator);
@@ -202,8 +184,7 @@ t_result *parse_arguments(const int num_of_arguments, const char **arguments)
     if (num_of_arguments < 0 || arguments == NULL)
         return NULL;
 
-    const int stdout_is_terminal = isatty(STDOUT_FILENO);
-    const t_parsed_options option_result = options_parse(arguments, stdout_is_terminal);
+    const t_parsed_options option_result = options_parse(arguments);
     if (option_result.invalid_option != '\0')
     {
         report_invalid_option(option_result.invalid_option);
@@ -212,8 +193,10 @@ t_result *parse_arguments(const int num_of_arguments, const char **arguments)
 
     t_parsed_arguments *parsed_arguments = ft_safe_calloc(1, sizeof(t_parsed_arguments));
 
-    parsed_arguments->stdout_is_terminal = stdout_is_terminal;
     parsed_arguments->options = option_result.options;
+    parsed_arguments->stdout_is_terminal = parsed_arguments->options.format != FORMAT_LONG && terminal_stdout_is_terminal();
+    if (parsed_arguments->stdout_is_terminal)
+        parsed_arguments->options.format = FORMAT_COLUMNS;
     const int num_of_file_operands = num_of_arguments - option_result.options_amount;
     const char *failed_advanced_metadata_operand = initialize_file_operands(parsed_arguments, num_of_file_operands, arguments);
     prepare_operand_groups(parsed_arguments);

@@ -79,46 +79,10 @@ static void should_return_the_next_entry_when_reading_from_a_valid_directory(voi
 
     open_directory_stream(".");
 
-    t_dir_entry *dir_entry = directory_get_next_entry(dir_stream_sut);
+    const t_dir_entry *dir_entry = directory_get_next_entry(dir_stream_sut);
 
     CU_ASSERT(verify_that_no_error_was_printed());
     CU_ASSERT_STRING_EQUAL(directory_get_entry_name(dir_entry), "file");
-
-    directory_destroy_entry(&dir_entry);
-}
-
-static void should_not_fail_to_destroy_a_null_pointer_dir_entry(void)
-{
-    directory_destroy_entry(NULL);
-
-    CU_ASSERT(verify_that_no_error_was_printed());
-}
-
-static void should_not_fail_to_destroy_a_null_dir_entry(void)
-{
-    t_dir_entry *dir_entry = NULL;
-
-    CU_ASSERT(verify_that_no_error_was_printed());
-
-    directory_destroy_entry(&dir_entry);
-}
-
-static void should_destroy_a_valid_dir_entry_correctly(void)
-{
-    const t_vfs_mock_entry vfs[] = {
-        MOCK_DIR(".", "file", ".", ".."),
-        MOCK_FILE("./file"),
-        MOCK_NULL_TERMINATOR()
-    };
-    vfs_mock_setup(vfs);
-
-    open_directory_stream(".");
-    t_dir_entry *dir_entry = directory_get_next_entry(dir_stream_sut);
-
-    directory_destroy_entry(&dir_entry);
-
-    CU_ASSERT(verify_that_no_error_was_printed());
-    CU_ASSERT_PTR_NULL(dir_entry);
 }
 
 static void should_return_NULL_for_the_entry_name_if_a_NULL_entry_is_specified(void)
@@ -138,12 +102,10 @@ static void should_return_the_dir_entry_name(void)
     vfs_mock_setup(vfs);
 
     open_directory_stream(".");
-    t_dir_entry *dir_entry = directory_get_next_entry(dir_stream_sut);
+    const t_dir_entry *dir_entry = directory_get_next_entry(dir_stream_sut);
 
     CU_ASSERT(verify_that_no_error_was_printed());
     CU_ASSERT_STRING_EQUAL(directory_get_entry_name(dir_entry), "valid file");
-
-    directory_destroy_entry(&dir_entry);
 }
 
 static void should_return_true_for_is_entry_empty_if_the_dir_entry_is_NULL(void)
@@ -161,12 +123,10 @@ static void should_return_false_for_is_entry_empty_if_the_dir_entry_is_not_empty
     vfs_mock_setup(vfs);
 
     open_directory_stream(".");
-    t_dir_entry *first_entry = directory_get_next_entry(dir_stream_sut);
+    const t_dir_entry *first_entry = directory_get_next_entry(dir_stream_sut);
 
     CU_ASSERT_FALSE(directory_is_entry_empty(first_entry));
     CU_ASSERT(verify_that_no_error_was_printed());
-
-    directory_destroy_entry(&first_entry);
 }
 
 static void should_return_true_for_is_entry_empty_if_the_dir_entry_is_empty(void)
@@ -178,15 +138,13 @@ static void should_return_true_for_is_entry_empty_if_the_dir_entry_is_empty(void
     vfs_mock_setup(vfs);
 
     open_directory_stream(".");
-    t_dir_entry *first_entry = directory_get_next_entry(dir_stream_sut);
-    directory_destroy_entry(&first_entry);
+    const t_dir_entry *first_entry = directory_get_next_entry(dir_stream_sut);
 
-    t_dir_entry *second_entry = directory_get_next_entry(dir_stream_sut);
+    const t_dir_entry *second_entry = directory_get_next_entry(dir_stream_sut);
 
+    CU_ASSERT_PTR_EQUAL(first_entry, second_entry);
     CU_ASSERT_TRUE(directory_is_entry_empty(second_entry));
     CU_ASSERT(verify_that_no_error_was_printed());
-
-    directory_destroy_entry(&second_entry);
 }
 
 static void should_return_false_for_is_hidden_file_entry_if_the_dir_entry_is_NULL(void)
@@ -204,12 +162,10 @@ static void should_return_false_for_is_hidden_file_entry_if_the_entry_points_to_
     vfs_mock_setup(vfs);
 
     open_directory_stream(".");
-    t_dir_entry *first_entry = directory_get_next_entry(dir_stream_sut);
+    const t_dir_entry *first_entry = directory_get_next_entry(dir_stream_sut);
 
     CU_ASSERT_FALSE(directory_is_entry_hidden_file(first_entry));
     CU_ASSERT(verify_that_no_error_was_printed());
-
-    directory_destroy_entry(&first_entry);
 }
 
 static void should_return_true_for_is_hidden_file_entry_if_the_entry_points_to_a_hidden_file(void)
@@ -221,12 +177,10 @@ static void should_return_true_for_is_hidden_file_entry_if_the_entry_points_to_a
     vfs_mock_setup(vfs);
 
     open_directory_stream(".");
-    t_dir_entry *first_entry = directory_get_next_entry(dir_stream_sut);
+    const t_dir_entry *first_entry = directory_get_next_entry(dir_stream_sut);
 
     CU_ASSERT_TRUE(directory_is_entry_hidden_file(first_entry));
     CU_ASSERT(verify_that_no_error_was_printed());
-
-    directory_destroy_entry(&first_entry);
 }
 
 static void should_return_minus_one_when_closing_a_null_pointer(void)
@@ -345,9 +299,6 @@ void register_directory_suite(void)
         CU_add_test(suite, "should_return_a_directory_stream_when_opening_a_valid_path", should_return_a_directory_stream_when_opening_a_valid_path);
         CU_add_test(suite, "should_return_NULL_for_next_entry_if_a_NULL_dir_stream_is_specified", should_return_NULL_for_next_entry_if_a_NULL_dir_stream_is_specified);
         CU_add_test(suite, "should_return_the_next_entry_when_reading_from_a_valid_directory", should_return_the_next_entry_when_reading_from_a_valid_directory);
-        CU_add_test(suite, "should_not_fail_to_destroy_a_null_pointer_dir_entry", should_not_fail_to_destroy_a_null_pointer_dir_entry);
-        CU_add_test(suite, "should_not_fail_to_destroy_a_null_dir_entry", should_not_fail_to_destroy_a_null_dir_entry);
-        CU_add_test(suite, "should_destroy_a_valid_dir_entry_correctly", should_destroy_a_valid_dir_entry_correctly);
         CU_add_test(suite, "should_return_NULL_for_the_entry_name_if_a_NULL_entry_is_specified", should_return_NULL_for_the_entry_name_if_a_NULL_entry_is_specified);
         CU_add_test(suite, "should_return_the_dir_entry_name", should_return_the_dir_entry_name);
         CU_add_test(suite, "should_return_true_for_is_entry_empty_if_the_dir_entry_is_NULL", should_return_true_for_is_entry_empty_if_the_dir_entry_is_NULL);

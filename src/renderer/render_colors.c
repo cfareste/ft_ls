@@ -25,46 +25,54 @@ static int has_permission(const t_permissions permissions, const t_permissions p
     return (permissions & permission) != 0;
 }
 
-static int name_has_suffix(const char *name, const char *suffix)
+typedef struct s_extension_color
 {
-    const size_t name_length = ft_strlen(name);
-    const size_t suffix_length = ft_strlen(suffix);
+    const char *suffix;
+    size_t length;
+    const char *color;
+} t_extension_color;
 
-    return name_length >= suffix_length
-        && ft_strncmp(name + name_length - suffix_length, suffix, suffix_length) == 0;
-}
+#define EXTENSION_COLOR(suffix, color) { suffix, sizeof(suffix) - 1, color }
 
-static int matches_any_suffix(const char *name, const char *const *suffixes, const size_t count)
+static const char *get_extension_color(const char *name, const size_t name_length)
 {
-    for (size_t i = 0; i < count; i++)
+    static const t_extension_color extensions[] = {
+        EXTENSION_COLOR(".zip", COLOR_ARCHIVE),
+        EXTENSION_COLOR(".tar", COLOR_ARCHIVE),
+        EXTENSION_COLOR(".gz", COLOR_ARCHIVE),
+        EXTENSION_COLOR(".rar", COLOR_ARCHIVE),
+        EXTENSION_COLOR(".7z", COLOR_ARCHIVE),
+        EXTENSION_COLOR(".jpg", COLOR_IMAGE),
+        EXTENSION_COLOR(".jpeg", COLOR_IMAGE),
+        EXTENSION_COLOR(".png", COLOR_IMAGE),
+        EXTENSION_COLOR(".gif", COLOR_IMAGE),
+        EXTENSION_COLOR(".mp4", COLOR_IMAGE),
+        EXTENSION_COLOR(".ppm", COLOR_IMAGE),
+        EXTENSION_COLOR(".mp3", COLOR_AUDIO),
+        EXTENSION_COLOR(".wav", COLOR_AUDIO),
+        EXTENSION_COLOR(".ogg", COLOR_AUDIO),
+        EXTENSION_COLOR(".flac", COLOR_AUDIO),
+        EXTENSION_COLOR(".aac", COLOR_AUDIO),
+        EXTENSION_COLOR(".tmp", COLOR_TEMPORARY),
+        EXTENSION_COLOR(".bak", COLOR_TEMPORARY),
+        EXTENSION_COLOR(".swp", COLOR_TEMPORARY),
+        EXTENSION_COLOR(".old", COLOR_TEMPORARY),
+        EXTENSION_COLOR("~", COLOR_TEMPORARY)
+    };
+
+    for (size_t i = 0; i < sizeof(extensions) / sizeof(extensions[0]); i++)
     {
-        if (name_has_suffix(name, suffixes[i]))
-            return 1;
+        const t_extension_color *extension = &extensions[i];
+        if (name_length >= extension->length
+            && ft_memcmp(name + name_length - extension->length, extension->suffix, extension->length) == 0)
+            return extension->color;
     }
-    return 0;
-}
-
-static const char *get_extension_color(const char *name)
-{
-    static const char *const archives[] = { ".zip", ".tar", ".gz", ".rar", ".7z" };
-    static const char *const images[] = { ".jpg", ".jpeg", ".png", ".gif", ".mp4", ".ppm" };
-    static const char *const audio[] = { ".mp3", ".wav", ".ogg", ".flac", ".aac" };
-    static const char *const temporary[] = { ".tmp", ".bak", ".swp", ".old" };
-
-    if (matches_any_suffix(name, archives, sizeof(archives) / sizeof(archives[0])))
-        return COLOR_ARCHIVE;
-    if (matches_any_suffix(name, images, sizeof(images) / sizeof(images[0])))
-        return COLOR_IMAGE;
-    if (matches_any_suffix(name, audio, sizeof(audio) / sizeof(audio[0])))
-        return COLOR_AUDIO;
-    if (matches_any_suffix(name, temporary, sizeof(temporary) / sizeof(temporary[0]))
-        || name_has_suffix(name, "~"))
-        return COLOR_TEMPORARY;
-    return NULL;
+    return COLOR_NORMAL;
 }
 
 static const char *get_regular_file_color(
     const char *name,
+    const size_t name_length,
     const t_permissions permissions)
 {
     if (has_permission(permissions, PERM_SETUID))
@@ -75,14 +83,12 @@ static const char *get_regular_file_color(
         || has_permission(permissions, PERM_GROUP_EXECUTE)
         || has_permission(permissions, PERM_OTHER_EXECUTE))
         return COLOR_EXECUTABLE;
-    const char *extension_color = get_extension_color(name);
-    if (extension_color != NULL)
-        return extension_color;
-    return COLOR_NORMAL;
+    return get_extension_color(name, name_length);
 }
 
 static const char *get_file_color(
     const char *name,
+    const size_t name_length,
     const t_file_type file_type,
     const t_permissions permissions)
 {
@@ -98,7 +104,7 @@ static const char *get_file_color(
                 return COLOR_STICKY;
             return COLOR_DIRECTORY;
         case FILE_TYPE_REGULAR:
-            return get_regular_file_color(name, permissions);
+            return get_regular_file_color(name, name_length, permissions);
         case FILE_TYPE_CHARDEVICE: return COLOR_DEVICE;
         case FILE_TYPE_BLOCKDEVICE: return COLOR_DEVICE;
         case FILE_TYPE_FIFO: return COLOR_FIFO;
@@ -112,6 +118,7 @@ static const char *get_stats_color(const char *name, const t_file_stats *stats)
 {
     return get_file_color(
         name,
+        ft_strlen(name),
         file_stats_get_file_type(stats),
         file_stats_get_permissions(stats));
 }
@@ -136,6 +143,7 @@ static const char *get_entry_color(const t_file_entry *entry, t_file_stats **tar
     if (file_entry_get_file_type(entry) != FILE_TYPE_SYMLINK)
         return get_file_color(
             file_entry_get_name(entry),
+            file_entry_get_name_length(entry),
             file_entry_get_file_type(entry),
             file_entry_get_permissions(entry));
 

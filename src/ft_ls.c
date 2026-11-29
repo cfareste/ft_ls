@@ -1,7 +1,10 @@
 #include "application.h"
+#include "libft.h"
+#include "file_stats.h"
 
 int	main(const int argc, const char **argv)
 {
+	ft_output_enable_buffering();
 	t_result *parsing_arguments_result = parse_arguments(argc - 1, &argv[1]);
 	t_parsed_arguments *parsed_arguments = result_get_value(parsing_arguments_result);
 
@@ -9,5 +12,8 @@ int	main(const int argc, const char **argv)
 
 	parsed_arguments_destroy(&parsed_arguments);
 	result_destroy(&parsing_arguments_result);
+	file_stats_clear_identity_cache();
+	if (ft_output_flush() < 0)
+		return FT_LS_APPLICATION_MAJOR_ERROR;
 	return result;
 }

@@ -48,7 +48,7 @@ static void resolve_options(t_options *options, const t_sort_type sort_option)
     options->dereference_symlinks = !options->immediate_dirs && options->format != FORMAT_LONG;
 }
 
-static t_parsed_options get_default_options(const int stdout_is_terminal)
+static t_parsed_options get_default_options(void)
 {
     t_parsed_options parsed_options = {
         .options = {
@@ -63,15 +63,12 @@ static t_parsed_options get_default_options(const int stdout_is_terminal)
         .invalid_option = '\0'
     };
 
-    if (stdout_is_terminal)
-        parsed_options.options.format = FORMAT_COLUMNS;
-
     return parsed_options;
 }
 
-t_parsed_options options_parse(const char **arguments, const int stdout_is_terminal)
+t_parsed_options options_parse(const char **arguments)
 {
-    t_parsed_options parsed_options = get_default_options(stdout_is_terminal);
+    t_parsed_options parsed_options = get_default_options();
     t_sort_type sort_option = SORT_NOT_SET;
 
     for (int i = 0; arguments != NULL && arguments[i] != NULL; i++)

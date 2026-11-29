@@ -118,3 +118,17 @@ void render_types_separator(const t_render_context *context)
 
     ft_printf("\n");
 }
+
+void render_padding(size_t width)
+{
+    static const char spaces[] = "                                ";
+    const size_t block_size = sizeof(spaces) - 1;
+
+    while (width >= block_size)
+    {
+        ft_printf("%s", spaces);
+        width -= block_size;
+    }
+    if (width > 0)
+        ft_printf("%s", spaces + block_size - width);
+}

@@ -1,6 +1,5 @@
-#include <sys/ioctl.h>
-#include <unistd.h>
 #include <stdlib.h>
+#include "terminal.h"
 #include "libft.h"
 #include "render_strategies.h"
 #include "render_colors.h"
@@ -16,13 +15,14 @@ typedef struct s_column_info
     size_t *col_arr;
 } t_column_info;
 
-static size_t get_terminal_width(void)
+static size_t get_terminal_width(const t_parsed_arguments *parsed_arguments)
 {
-    struct winsize terminal_size = { 0 };
-
-    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &terminal_size) != 0 || terminal_size.ws_col == 0)
+    if (!parsed_arguments_is_stdout_a_tty(parsed_arguments))
         return DEFAULT_TERMINAL_WIDTH;
-    return terminal_size.ws_col;
+
+    const size_t width = terminal_get_stdout_width();
+
+    return width == 0 ? DEFAULT_TERMINAL_WIDTH : width;
 }
 
 static size_t get_maximum_column_count(const unsigned int file_count, const size_t terminal_width)
@@ -58,7 +58,7 @@ static void update_column_infos(t_column_info *column_infos, const size_t maximu
     for (unsigned int file_index = 0; file_index < file_count; file_index++)
     {
         const t_file_entry *entry = file_entry_array_get_at(file_entry_array, file_index);
-        const size_t name_width = ft_strlen(file_entry_get_name(entry));
+        const size_t name_width = file_entry_get_name_length(entry);
 
         for (size_t candidate = 0; candidate < maximum_column_count; candidate++)
         {
@@ -110,11 +110,6 @@ static size_t get_last_column_with_entry(const unsigned int file_count, const si
     return 0;
 }
 
-static void print_spaces(const size_t count)
-{
-    for (size_t i = 0; i < count; i++)
-        ft_printf(" ");
-}
 
 static void print_entries_in_columns(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array, const unsigned int file_count, const size_t column_count, const size_t *column_widths)
 {
@@ -128,11 +123,10 @@ static void print_entries_in_columns(const t_parsed_arguments *parsed_arguments,
         {
             const size_t file_index = column * row_count + row;
             const t_file_entry *entry = file_entry_array_get_at(file_entry_array, file_index);
-            const char *name = file_entry_get_name(entry);
 
             render_colors_print_name(parsed_arguments, entry);
             if (column < last_column)
-                print_spaces(column_widths[column] - ft_strlen(name) + COLUMN_SEPARATOR_WIDTH);
+                render_padding(column_widths[column] - file_entry_get_name_length(entry) + COLUMN_SEPARATOR_WIDTH);
         }
         ft_printf("\n");
     }
@@ -147,7 +141,7 @@ void multi_column_strategy(const t_parsed_arguments *parsed_arguments, const t_f
     if (file_count == 0)
         return;
 
-    const size_t terminal_width = get_terminal_width();
+    const size_t terminal_width = get_terminal_width(parsed_arguments);
     const size_t maximum_column_count = get_maximum_column_count(file_count, terminal_width);
     t_column_info *column_infos = ft_safe_calloc(maximum_column_count, sizeof(t_column_info));
 

@@ -91,16 +91,11 @@ static size_t get_unsigned_number_width(unsigned long number)
     return width;
 }
 
-static void print_padding(const size_t width)
-{
-    for (size_t i = 0; i < width; i++)
-        ft_printf(" ");
-}
 
 static void print_alignment_padding(const size_t column_width, const size_t value_width)
 {
     if (column_width > value_width)
-        print_padding(column_width - value_width);
+        render_padding(column_width - value_width);
 }
 
 static t_column_widths get_column_widths(const t_file_entry_array *entries, const int show_author)
@@ -191,9 +186,14 @@ static void print_size(const t_file_entry *entry, const t_column_widths widths)
     ft_printf("%ld ", size);
 }
 
-static void print_date(const t_date date)
+static void print_date(const time_t timestamp)
 {
-    const time_t recent_cutoff = date_get_current_time() - SIX_MONTHS_IN_SECONDS;
+    static time_t recent_cutoff = -1;
+
+    if (recent_cutoff == -1)
+        recent_cutoff = date_get_current_time() - SIX_MONTHS_IN_SECONDS;
+
+    const t_date date = date_from_time(timestamp);
 
     if (date.timestamp >= recent_cutoff)
     {
@@ -243,7 +243,7 @@ static void print_entry(const t_parsed_arguments *parsed_arguments, const t_file
     const t_date date = time_type == TIME_ATIME
         ? file_entry_get_access_date(entry)
         : file_entry_get_modification_date(entry);
-    print_date(date);
+    print_date(date.timestamp);
     render_colors_print_name_with_target(parsed_arguments, entry);
     ft_printf("\n");
 }
