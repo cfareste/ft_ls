@@ -420,20 +420,10 @@ const t_file_entry *file_entry_array_get_at(const t_file_entry_array *file_entry
     return file_entry_array->entries[index];
 }
 
-void file_entry_array_push(t_file_entry_array *array, t_file_entry *entry)
+static void include_entry_widths(t_file_entry_array *array, const t_file_entry *entry)
 {
-    if (array == NULL || entry == NULL)
-        return;
-
-    if (array->count >= array->max_capacity)
-        increase_entries_capacity(array);
-    array->entries[array->count] = entry;
-    array->count++;
-
     if (entry->acl_type != FILE_ACL_NONE)
         array->has_acl = 1;
-
-    array->total_blocks += entry->blocks;
 
     if (entry->link_count > array->biggest_link_count)
         array->biggest_link_count = entry->link_count;
@@ -458,6 +448,36 @@ void file_entry_array_push(t_file_entry_array *array, t_file_entry *entry)
 
     if (entry->type != FILE_TYPE_UNKNOWN)
         array->biggest_date_width = 12;
+}
+
+void file_entry_array_push(t_file_entry_array *array, t_file_entry *entry)
+{
+    if (array == NULL || entry == NULL)
+        return;
+
+    if (array->count >= array->max_capacity)
+        increase_entries_capacity(array);
+    array->entries[array->count] = entry;
+    array->count++;
+    array->total_blocks += entry->blocks;
+    include_entry_widths(array, entry);
+}
+
+void file_entry_array_update_widths_from_stats(t_file_entry_array *array, t_file_stats *stats, const int retrieve_author)
+{
+    if (array == NULL || array->count == 0 || stats == NULL)
+        return;
+
+    const t_file_entry entry = {
+        .type = file_stats_get_file_type(stats),
+        .acl_type = file_stats_get_acl_type(stats),
+        .link_count = file_stats_get_link_count(stats),
+        .author = retrieve_author ? file_stats_get_author(stats) : NULL,
+        .group = file_stats_get_group(stats),
+        .size = file_stats_get_size(stats),
+        .device = file_stats_get_device(stats)
+    };
+    include_entry_widths(array, &entry);
 }
 
 unsigned int file_entry_array_get_length(const t_file_entry_array *file_entry_array)

@@ -39,10 +39,28 @@ static t_file_entry_array *create_non_directory_entry_array(const t_parsed_argum
     return entries;
 }
 
+static void include_directory_operand_widths(const t_parsed_arguments *parsed_arguments, t_file_entry_array *entries)
+{
+    if (parsed_arguments_get_format(parsed_arguments) != FORMAT_LONG
+        || !parsed_arguments_has_mixed_types_file_operands(parsed_arguments))
+        return;
+
+    int count;
+    t_file_stats * const *stats = parsed_arguments_get_file_operands_stats(parsed_arguments, &count);
+    const int show_author = parsed_arguments_should_print_owner(parsed_arguments);
+
+    for (int i = 0; i < count; i++)
+    {
+        if (file_stats_get_file_type(stats[i]) == FILE_TYPE_DIRECTORY)
+            file_entry_array_update_widths_from_stats(entries, stats[i], show_author);
+    }
+}
+
 static void process_non_directory_file_operands(const t_parsed_arguments *parsed_arguments, const t_render_context *render_context)
 {
     t_file_entry_array *entries = create_non_directory_entry_array(parsed_arguments);
 
+    include_directory_operand_widths(parsed_arguments, entries);
     render_entries(render_context, entries);
 
     file_entry_array_destroy(&entries);

@@ -389,6 +389,33 @@ static void should_return_NULL_stats_if_NULL_parsed_arguments_are_passed(void)
     CU_ASSERT_PTR_NULL(parsed_arguments_get_non_directory_file_operands_stats(NULL));
 }
 
+static void should_return_combined_operand_stats_in_argument_order(void)
+{
+    const t_vfs_mock_entry vfs[] = {
+        MOCK_FILE("z_file"),
+        MOCK_FILE("a_file"),
+        MOCK_DIR_DEFAULT_ACL("directory"),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(vfs);
+
+    const char *args[] = { "-l", "z_file", "missing", "directory", "a_file", NULL };
+    get_parsed_arguments_result(5, args);
+
+    int count = 0;
+    t_file_stats * const *stats = parsed_arguments_get_file_operands_stats(sut, &count);
+    t_file_stats * const *sorted_files = parsed_arguments_get_non_directory_file_operands_stats(sut);
+
+    CU_ASSERT_TRUE(result_has_failed(parsed_arguments_result));
+    CU_ASSERT_PTR_NOT_NULL_FATAL(stats);
+    CU_ASSERT_EQUAL_FATAL(count, 4);
+    CU_ASSERT_PTR_EQUAL(stats[0], sorted_files[1]);
+    CU_ASSERT_PTR_NULL(stats[1]);
+    CU_ASSERT_EQUAL(file_stats_get_file_type(stats[2]), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_acl_type(stats[2]), FILE_ACL_REAL);
+    CU_ASSERT_PTR_EQUAL(stats[3], sorted_files[0]);
+}
+
 static void should_return_stats_for_non_directory_file_operands_in_sorted_order(void)
 {
     const t_vfs_mock_entry vfs[] = {
@@ -1427,6 +1454,7 @@ void register_parsed_arguments_suite(void)
         CU_add_test(suite, "should_follow_a_directory_symlink_when_columns_override_long_format", should_follow_a_directory_symlink_when_columns_override_long_format);
         CU_add_test(suite, "should_keep_link_metadata_when_immediate_directories_override_recursion", should_keep_link_metadata_when_immediate_directories_override_recursion);
         CU_add_test(suite, "should_return_NULL_stats_if_NULL_parsed_arguments_are_passed", should_return_NULL_stats_if_NULL_parsed_arguments_are_passed);
+        CU_add_test(suite, "should_return_combined_operand_stats_in_argument_order", should_return_combined_operand_stats_in_argument_order);
         CU_add_test(suite, "should_return_stats_for_non_directory_file_operands_in_sorted_order", should_return_stats_for_non_directory_file_operands_in_sorted_order);
         CU_add_test(suite, "should_return_NULL_directory_file_operands_if_NULL_parsed_arguments_are_passed", should_return_NULL_directory_file_operands_if_NULL_parsed_arguments_are_passed);
         CU_add_test(suite, "should_return_the_directory_file_operands", should_return_the_directory_file_operands);

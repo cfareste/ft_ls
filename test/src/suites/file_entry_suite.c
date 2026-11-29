@@ -724,6 +724,38 @@ static void should_return_zero_biggest_date_width_for_a_NULL_array(void)
     CU_ASSERT_EQUAL(file_entry_array_get_biggest_date_width(NULL), 0);
 }
 
+static void should_widen_columns_without_adding_an_entry_or_blocks(void)
+{
+    const t_vfs_mock_entry vfs[] = {
+        MOCK_DIR_WITH_STATS("directory", NULL,
+            MOCK_BLOCKS(16), MOCK_HARDLINK_COUNT(12), MOCK_SIZE(10000),
+            MOCK_AUTHOR("charlie"), MOCK_GROUP("developers"),
+            .xattrs = MOCK_DEFAULT_ACL_XATTRS),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(vfs);
+    t_file_stats *stats = file_stats_get("directory");
+    t_file_entry *entry = file_entry_create("file");
+    file_entry_set_file_type(entry, FILE_TYPE_REGULAR);
+    file_entry_set_blocks(entry, 4);
+    file_entry_array_push(array_sut, entry);
+
+    file_entry_array_update_widths_from_stats(array_sut, stats, 0);
+    CU_ASSERT_EQUAL(file_entry_array_get_biggest_author_width(array_sut), 0);
+    file_entry_array_update_widths_from_stats(array_sut, stats, 1);
+
+    CU_ASSERT_EQUAL(file_entry_array_get_length(array_sut), 1);
+    CU_ASSERT_PTR_EQUAL(file_entry_array_get_at(array_sut, 0), entry);
+    CU_ASSERT_EQUAL(file_entry_array_get_total_blocks(array_sut), 4);
+    CU_ASSERT_TRUE(file_entry_array_has_acl(array_sut));
+    CU_ASSERT_EQUAL(file_entry_array_get_biggest_link_count(array_sut), 2);
+    CU_ASSERT_EQUAL(file_entry_array_get_biggest_size(array_sut), 5);
+    CU_ASSERT_EQUAL(file_entry_array_get_biggest_author_width(array_sut), 7);
+    CU_ASSERT_EQUAL(file_entry_array_get_biggest_group_width(array_sut), 10);
+
+    file_stats_destroy(&stats);
+}
+
 static void should_return_one_as_biggest_date_width_for_an_empty_array(void)
 {
     CU_ASSERT_EQUAL(file_entry_array_get_biggest_date_width(array_sut), 1);
@@ -1041,6 +1073,7 @@ void register_file_entry_suite(void)
         CU_add_test(suite, "should_return_zero_biggest_device_width_for_an_empty_array", should_return_zero_biggest_device_width_for_an_empty_array);
         CU_add_test(suite, "should_return_biggest_size_width", should_return_biggest_size_width);
         CU_add_test(suite, "should_return_biggest_device_width", should_return_biggest_device_width);
+        CU_add_test(suite, "should_widen_columns_without_adding_an_entry_or_blocks", should_widen_columns_without_adding_an_entry_or_blocks);
         CU_add_test(suite, "should_return_zero_biggest_date_width_for_a_NULL_array", should_return_zero_biggest_date_width_for_a_NULL_array);
         CU_add_test(suite, "should_return_one_as_biggest_date_width_for_an_empty_array", should_return_one_as_biggest_date_width_for_an_empty_array);
         CU_add_test(suite, "should_return_one_as_biggest_date_width_when_all_entries_are_unknown", should_return_one_as_biggest_date_width_when_all_entries_are_unknown);

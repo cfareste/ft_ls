@@ -247,6 +247,9 @@ prepare_test_environment() {
     set_test_acl u:65534:r-- acl-cases/mixed/acl-dir/access-acl || return 1
     set_test_acl d:u:65534:rwx acl-cases/mixed/acl-dir || return 1
 
+    mkdir -p operand-padding/wide-dir/{1,2,3,4,5,6,7,8} || return 1
+    touch operand-padding/plain || return 1
+
     mkdir -p acl-cases/symlinks
     touch acl-cases/symlinks/target
     ln -s missing-target acl-cases/symlinks/broken

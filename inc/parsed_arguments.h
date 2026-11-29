@@ -7,6 +7,7 @@
 typedef struct s_parsed_arguments t_parsed_arguments;
 
 t_result *parse_arguments(int num_of_arguments, const char **arguments);
+t_file_stats * const *parsed_arguments_get_file_operands_stats(const t_parsed_arguments *parsed_arguments, int *count);
 const char * const *parsed_arguments_get_non_directory_file_operands(const t_parsed_arguments *parsed_arguments);
 t_file_stats * const *parsed_arguments_get_non_directory_file_operands_stats(const t_parsed_arguments *parsed_arguments);
 const char * const *parsed_arguments_get_directory_file_operands(const t_parsed_arguments *parsed_arguments);

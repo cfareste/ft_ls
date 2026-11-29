@@ -12,6 +12,7 @@ struct s_parsed_arguments
     t_options options;
     char **file_operands;
     t_file_stats **file_operands_stats;
+    int file_operands_stats_count;
     t_file_stats **non_directory_file_operands_stats;
     int has_implicit_default_operand;
     int stdout_is_terminal;
@@ -105,8 +106,9 @@ static const char *initialize_file_operands(t_parsed_arguments *parsed_arguments
 
     parsed_arguments->has_implicit_default_operand = num_of_file_operands == 0;
     parsed_arguments->file_operands = file_operands_get(num_of_file_operands, arguments);
-    const int stats_count = immediate_dirs ? ft_str_matrix_length(parsed_arguments->file_operands) : num_of_file_operands;
-    parsed_arguments->file_operands_stats = file_operands_get_stats(stats_count, parsed_arguments->file_operands, parsed_arguments->options.dereference_symlinks);
+    parsed_arguments->file_operands_stats_count = immediate_dirs ? ft_str_matrix_length(parsed_arguments->file_operands) : num_of_file_operands;
+    parsed_arguments->file_operands_stats = file_operands_get_stats(parsed_arguments->file_operands_stats_count,
+        parsed_arguments->file_operands, parsed_arguments->options.dereference_symlinks);
 
     if (parsed_arguments->options.format == FORMAT_LONG)
         return retrieve_advanced_file_stats(parsed_arguments->file_operands, parsed_arguments->file_operands_stats, parsed_arguments->options.print_owner);
@@ -204,6 +206,13 @@ t_result *parse_arguments(const int num_of_arguments, const char **arguments)
     if (failed_advanced_metadata_operand != NULL)
         return result_create_failed(parsed_arguments, failed_advanced_metadata_operand);
     return create_parsing_arguments_result(parsed_arguments);
+}
+
+t_file_stats * const *parsed_arguments_get_file_operands_stats(const t_parsed_arguments *parsed_arguments, int *count)
+{
+    if (count != NULL)
+        *count = parsed_arguments == NULL ? 0 : parsed_arguments->file_operands_stats_count;
+    return parsed_arguments == NULL ? NULL : parsed_arguments->file_operands_stats;
 }
 
 const char * const *parsed_arguments_get_non_directory_file_operands(const t_parsed_arguments *parsed_arguments)

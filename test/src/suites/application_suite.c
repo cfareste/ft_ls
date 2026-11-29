@@ -1423,8 +1423,8 @@ static void should_render_mixed_operands_without_an_owner_column_with_g(void)
     const int result = application_run(parsed_arguments_result);
 
     CU_ASSERT(verify_that_the_output_printed_is(
-        "-rw-r--r-- 1 staff 42 Jan  1  1970 file\n"
-        "-rw-r--r-- 1 wheel  8 Jan  1  1970 file2\n"
+        "-rw-r--r-- 1 staff   42 Jan  1  1970 file\n"
+        "-rw-r--r-- 1 wheel    8 Jan  1  1970 file2\n"
         "\n"
         "dir1:\n"
         "total 1\n"
@@ -5427,6 +5427,65 @@ static void should_render_mixed_operand_types_with_partial_acls(void)
     assert_application_execution_succeed(result);
 }
 
+static void should_align_long_format_files_using_directory_operand_metadata(void)
+{
+    const t_vfs_mock_entry vfs[] = {
+        MOCK_FILE("file"),
+        MOCK_DIR_WITH_STATS("dir", ((const char *[]){ ".", "..", "inside", NULL }),
+            MOCK_HARDLINK_COUNT(12), MOCK_SIZE(10000),
+            MOCK_AUTHOR("alice"), MOCK_GROUP("users"),
+            .xattrs = MOCK_DEFAULT_ACL_XATTRS),
+        MOCK_FILE("dir/inside"),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(vfs);
+
+    const char *arguments[] = { "-l", "file", "dir", NULL };
+    get_parsed_arguments_result(3, arguments);
+    const int result = application_run(parsed_arguments_result);
+
+    CU_ASSERT(verify_that_the_output_printed_is(
+        "-rw-r--r--   1 root  root   1024 Jan  1  1970 file\n"
+        "\n"
+        "dir:\n"
+        "total 0\n"
+        "-rw-r--r-- 1 root root 1024 Jan  1  1970 inside\n"));
+    CU_ASSERT(verify_that_no_error_was_printed());
+    assert_application_execution_succeed(result);
+}
+
+static void should_combine_widths_from_directory_operands_across_an_access_error(void)
+{
+    const t_vfs_mock_entry vfs[] = {
+        MOCK_FILE_WITH_STATS("file", MOCK_SIZE(7)),
+        MOCK_DIR_WITH_STATS("z-links", ((const char *[]){ ".", "..", NULL }),
+            MOCK_HARDLINK_COUNT(123)),
+        MOCK_FILE_ACCESS_ERROR(EACCES, "inaccessible"),
+        MOCK_DIR_WITH_STATS("a-size", ((const char *[]){ ".", "..", "child", NULL }),
+            MOCK_SIZE(123456), .xattrs = MOCK_DEFAULT_ACL_XATTRS),
+        MOCK_FILE_WITH_STATS("a-size/child", MOCK_SIZE(8)),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(vfs);
+
+    const char *arguments[] = { "-l", "z-links", "inaccessible", "file", "a-size", NULL };
+    get_parsed_arguments_result(5, arguments);
+    const int result = application_run(parsed_arguments_result);
+
+    CU_ASSERT(verify_that_the_output_printed_is(
+        "-rw-r--r--    1 root root      7 Jan  1  1970 file\n"
+        "\n"
+        "a-size:\n"
+        "total 0\n"
+        "-rw-r--r-- 1 root root 8 Jan  1  1970 child\n"
+        "\n"
+        "z-links:\n"
+        "total 0\n"));
+    CU_ASSERT(verify_that_the_error_printed_is(
+        "ft_ls: cannot access '%s': %s\n", "inaccessible", strerror(EACCES)));
+    CU_ASSERT_EQUAL(result, FT_LS_APPLICATION_MAJOR_ERROR);
+}
+
 static void should_handle_acl_errors_for_mixed_and_special_operands(void)
 {
     const t_vfs_mock_entry vfs[] = {
@@ -7054,6 +7113,8 @@ void register_application_suite(void)
         CU_add_test(suite, "should_handle_non_grave_acl_errors_for_multiple_directory_operands", should_handle_non_grave_acl_errors_for_multiple_directory_operands);
         CU_add_test(suite, "should_handle_grave_acl_errors_for_multiple_directory_operands", should_handle_grave_acl_errors_for_multiple_directory_operands);
         CU_add_test(suite, "should_render_mixed_operand_types_with_partial_acls", should_render_mixed_operand_types_with_partial_acls);
+        CU_add_test(suite, "should_align_long_format_files_using_directory_operand_metadata", should_align_long_format_files_using_directory_operand_metadata);
+        CU_add_test(suite, "should_combine_widths_from_directory_operands_across_an_access_error", should_combine_widths_from_directory_operands_across_an_access_error);
         CU_add_test(suite, "should_handle_non_grave_acl_errors_for_one_file_and_directory", should_handle_non_grave_acl_errors_for_one_file_and_directory);
         CU_add_test(suite, "should_handle_grave_acl_errors_for_one_file_and_directory", should_handle_grave_acl_errors_for_one_file_and_directory);
         CU_add_test(suite, "should_report_major_and_minor_errors_for_operands_and_directory_content", should_report_major_and_minor_errors_for_operands_and_directory_content);
