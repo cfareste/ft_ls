@@ -8,6 +8,8 @@ RED_THIN='\033[0;31m'
 GREEN='\033[1;32m'
 GREEN_THIN='\033[0;32m'
 YELLOW='\033[1;33m'
+YELLOW_THIN='\033[0;33m'
+WHITE_BOLD='\033[1;39m'
 CYAN='\033[1;36m'
 BOLD='\033[1m'
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -390,6 +392,17 @@ run_single_test() {
     rm -f "${ft_output}" "${model_output}"
 }
 
+print_recursive_listing_times() {
+    local command
+    local TIMEFORMAT
+    printf -v TIMEFORMAT '%%3R s%b' "${RESET}"
+
+    for command in "${MODEL_LS_BIN}" "${FT_CMD}"; do
+        printf '%bExecuting %b%s -lR /%b ... ' "${YELLOW_THIN}" "${WHITE_BOLD}" "${command##*/}" "${YELLOW_THIN}"
+        { time "${command}" -lR / >/dev/null 2>&1; } 2>&1
+    done
+}
+
 main() {
     if [[ ! -f "${TESTS_FILE}" ]]; then
         printf '%b[ERROR] Test file not found: %s%b\n' "${RED}" "${TESTS_FILE}" "${RESET}" >&2
@@ -436,13 +449,14 @@ main() {
         run_single_test "${ft_cmd}" "${model_cmd}"
     done < "${TESTS_FILE}"
 
+    remove_test_environment
+
     echo
+    print_recursive_listing_times
     print_summary "${total}" "${passed}" "${failed}"
     if [[ "${skipped}" -gt 0 ]]; then
         print_info "${skipped} tests skipped"
     fi
-
-    remove_test_environment
 
     if [[ "${failed}" -ne 0 ]]; then
         exit 1
