@@ -87,6 +87,7 @@ static int can_entry_be_recursed(const t_file_entry *entry)
 
 static void process_subdirectories(t_application_context *context, const char *directory_path, const t_file_entry_array *file_entry_array)
 {
+    const size_t directory_length = ft_strlen(directory_path);
     const unsigned int entry_count = file_entry_array_get_length(file_entry_array);
     for (unsigned int i = 0; i < entry_count; i++)
     {
@@ -94,7 +95,8 @@ static void process_subdirectories(t_application_context *context, const char *d
         if (!can_entry_be_recursed(entry))
             continue;
 
-        char *child_directory_path = build_full_path(directory_path, file_entry_get_name(entry));
+        char *child_directory_path = build_full_path_with_lengths(directory_path, directory_length,
+            file_entry_get_name(entry), file_entry_get_name_length(entry));
         process_directory(context, child_directory_path);
         free(child_directory_path);
     }

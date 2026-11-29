@@ -11,32 +11,17 @@
 /* ************************************************************************** */
 
 #include "libft.h"
-#include <stdlib.h>
+#include <limits.h>
 
-static char	*ft_ltoa(long n)
+static char *format_unsigned_decimal(char *end, unsigned long number)
 {
-	char			*digits;
-	char			*num;
-	unsigned long	magnitude;
-	size_t			len;
-
-	if (n >= 0)
-		return (ft_uitoa((unsigned long)n));
-	magnitude = (unsigned long)(-(n + 1)) + 1;
-	digits = ft_uitoa(magnitude);
-	if (!digits)
-		return (0);
-	len = ft_strlen(digits);
-	num = malloc(len + 2);
-	if (!num)
-	{
-		free(digits);
-		return (0);
-	}
-	num[0] = '-';
-	ft_memcpy(num + 1, digits, len + 1);
-	free(digits);
-	return (num);
+    *--end = '\0';
+    do
+    {
+        *--end = '0' + number % 10;
+        number /= 10;
+    } while (number != 0);
+    return end;
 }
 
 int	print_character(char c, t_ft_printf_flags *flags)
@@ -121,28 +106,23 @@ static int	print_uns_nbr_string(char *num_str, t_ft_printf_flags *flags, unsigne
 	return (byt_wri + wdt_wri);
 }
 
-int	print_number(long n, t_ft_printf_flags *flags)
+int print_number(long number, t_ft_printf_flags *flags)
 {
-	char	*num_str;
-	int		num_length;
+    char buffer[sizeof(unsigned long) * CHAR_BIT + 2];
+    const unsigned long magnitude = number < 0
+        ? 0UL - (unsigned long)number
+        : (unsigned long)number;
+    char *digits = format_unsigned_decimal(buffer + sizeof(buffer), magnitude);
 
-	num_str = ft_ltoa(n);
-	if (!num_str)
-		return (-1);
-	num_length = print_sig_number_string(num_str, flags, n);
-	free(num_str);
-	return (num_length);
+    if (number < 0)
+        *--digits = '-';
+    return print_sig_number_string(digits, flags, number);
 }
 
-int	print_unsigned_number(unsigned long n, t_ft_printf_flags *flags)
+int print_unsigned_number(unsigned long number, t_ft_printf_flags *flags)
 {
-	char	*num_str;
-	int		num_length;
+    char buffer[sizeof(unsigned long) * CHAR_BIT + 1];
+    char *digits = format_unsigned_decimal(buffer + sizeof(buffer), number);
 
-	num_str = ft_uitoa(n);
-	if (!num_str)
-		return (-1);
-	num_length = print_uns_nbr_string(num_str, flags, n);
-	free(num_str);
-	return (num_length);
+    return print_uns_nbr_string(digits, flags, number);
 }

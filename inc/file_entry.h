@@ -8,12 +8,16 @@ typedef struct s_file_entry_array t_file_entry_array;
 
 t_file_entry *file_entry_create(const char *file_name);
 t_file_entry *file_entry_create_from_stats(const char *file_name, t_file_stats *file_stats);
+void file_entry_set_metadata_from_stats(t_file_entry *entry, const t_file_stats *file_stats);
 void file_entry_set_advanced_metadata_from_stats(t_file_entry *entry, t_file_stats *file_stats, int retrieve_author);
 t_file_entry_array *file_entry_array_create(void);
 const char *file_entry_get_name(const t_file_entry *file_entry);
+size_t file_entry_get_name_length(const t_file_entry *file_entry);
 void file_entry_set_name(t_file_entry *entry, const char *name);
 const char *file_entry_get_path(const t_file_entry *file_entry);
 void file_entry_set_path(t_file_entry *entry, const char *path);
+/* Takes ownership of the allocated path. */
+void file_entry_take_path(t_file_entry *entry, char *path);
 long file_entry_get_blocks(const t_file_entry *entry);
 void file_entry_set_blocks(t_file_entry *entry, long blocks);
 t_permissions file_entry_get_permissions(const t_file_entry *entry);

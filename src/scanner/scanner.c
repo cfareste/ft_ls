@@ -19,6 +19,8 @@ typedef struct s_scan_state
 {
     const t_scanner_context *scanner;
     const char *directory_path;
+    size_t directory_path_length;
+    int is_current_directory;
     t_dir_stream *directory_stream;
     char *failed_entry_path;
     int directory_operation_failed;
@@ -82,9 +84,17 @@ static void append_entry(t_scan_state *state, const t_dir_entry *directory_entry
 
     const char *entry_name = directory_get_entry_name(directory_entry);
     const t_file_type type = directory_get_entry_type(directory_entry);
-    char *entry_path = build_path(state->directory_path, entry_name);
-    t_file_stats *stats = NULL;
+    t_file_entry *entry = file_entry_create(entry_name);
     const int retrieve_stats = should_retrieve_entry_stats(state->scanner, type);
+    const int color_files = state->scanner->color_files;
+    char *owned_path = NULL;
+
+    if (!state->is_current_directory && (retrieve_stats || (color_files && type == FILE_TYPE_SYMLINK)))
+        owned_path = build_full_path_with_lengths(state->directory_path, state->directory_path_length,
+            entry_name, file_entry_get_name_length(entry));
+    const char *entry_path = owned_path == NULL ? entry_name : owned_path;
+
+    t_file_stats *stats = NULL;
     if (retrieve_stats)
     {
         stats = file_stats_get_without_following_symlinks(entry_path);
@@ -92,30 +102,31 @@ static void append_entry(t_scan_state *state, const t_dir_entry *directory_entry
             record_failed_entry(state, entry_path);
     }
 
-    t_file_entry *entry = file_entry_create_from_stats(entry_name, stats);
-    if (!retrieve_stats)
+    if (retrieve_stats)
+        file_entry_set_metadata_from_stats(entry, stats);
+    else
         file_entry_set_file_type(entry, type);
-    file_entry_set_path(entry, entry_path);
     retrieve_entry_metadata(state, entry, stats, entry_path);
 
-    free(entry_path);
+    if (owned_path != NULL && color_files && file_entry_get_file_type(entry) == FILE_TYPE_SYMLINK)
+        file_entry_take_path(entry, owned_path);
+    else
+        free(owned_path);
     file_stats_destroy(&stats);
     file_entry_array_push(entries, entry);
 }
 
 static void scan_directory_entries(t_scan_state *state, t_file_entry_array *entries)
 {
-    t_dir_entry *entry = directory_get_next_entry(state->directory_stream);
+    const t_dir_entry *entry = directory_get_next_entry(state->directory_stream);
 
     while (!directory_is_entry_empty(entry))
     {
         append_entry(state, entry, entries);
-        directory_destroy_entry(&entry);
         entry = directory_get_next_entry(state->directory_stream);
     }
 
     state->directory_operation_failed = entry == NULL;
-    directory_destroy_entry(&entry);
 }
 
 static t_result *create_scan_result(const t_scan_state *state, t_file_entry_array *entries)
@@ -136,6 +147,8 @@ t_result *scan(const t_scanner_context *context, const char *path)
     t_scan_state state = {
         .scanner = context,
         .directory_path = path,
+        .directory_path_length = ft_strlen(path),
+        .is_current_directory = path[0] == '.' && path[1] == '\0',
         .directory_stream = directory_open(path)
     };
     if (state.directory_stream == NULL)

@@ -128,7 +128,7 @@ static void should_select_non_directory_operands_and_preserve_order(void)
 
     vfs_mock_setup(entries);
     stats = file_operands_get_stats(3, operands, 0);
-    non_directories = file_operands_get_non_directory(operands, stats, 0);
+    non_directories = file_operands_get_non_directory(operands, stats, 0, NULL);
 
     CU_ASSERT_PTR_NOT_NULL(non_directories);
     CU_ASSERT_STRING_EQUAL(non_directories[0], "file");
@@ -152,7 +152,7 @@ static void should_select_directories_including_an_implicit_default_operand(void
 
     vfs_mock_setup(entries);
     stats = file_operands_get_stats(2, operands, 1);
-    directories = file_operands_get_directory(operands, stats, 1);
+    directories = file_operands_get_directory(operands, stats, 1, NULL);
 
     CU_ASSERT_PTR_NOT_NULL(directories);
     CU_ASSERT_STRING_EQUAL(directories[0], ".");
@@ -167,10 +167,10 @@ static void should_reject_null_operand_or_stats_arrays_when_selecting_categories
     char *operands[] = { NULL };
     t_file_stats *stats[] = { NULL };
 
-    CU_ASSERT_PTR_NULL(file_operands_get_non_directory(NULL, stats, 0));
-    CU_ASSERT_PTR_NULL(file_operands_get_non_directory(operands, NULL, 0));
-    CU_ASSERT_PTR_NULL(file_operands_get_directory(NULL, stats, 0));
-    CU_ASSERT_PTR_NULL(file_operands_get_directory(operands, NULL, 0));
+    CU_ASSERT_PTR_NULL(file_operands_get_non_directory(NULL, stats, 0, NULL));
+    CU_ASSERT_PTR_NULL(file_operands_get_non_directory(operands, NULL, 0, NULL));
+    CU_ASSERT_PTR_NULL(file_operands_get_directory(NULL, stats, 0, NULL));
+    CU_ASSERT_PTR_NULL(file_operands_get_directory(operands, NULL, 0, NULL));
 }
 
 void register_file_operands_suite(void)

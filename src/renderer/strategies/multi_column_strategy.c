@@ -58,7 +58,7 @@ static void update_column_infos(t_column_info *column_infos, const size_t maximu
     for (unsigned int file_index = 0; file_index < file_count; file_index++)
     {
         const t_file_entry *entry = file_entry_array_get_at(file_entry_array, file_index);
-        const size_t name_width = ft_strlen(file_entry_get_name(entry));
+        const size_t name_width = file_entry_get_name_length(entry);
 
         for (size_t candidate = 0; candidate < maximum_column_count; candidate++)
         {
@@ -123,11 +123,10 @@ static void print_entries_in_columns(const t_parsed_arguments *parsed_arguments,
         {
             const size_t file_index = column * row_count + row;
             const t_file_entry *entry = file_entry_array_get_at(file_entry_array, file_index);
-            const char *name = file_entry_get_name(entry);
 
             render_colors_print_name(parsed_arguments, entry);
             if (column < last_column)
-                render_padding(column_widths[column] - ft_strlen(name) + COLUMN_SEPARATOR_WIDTH);
+                render_padding(column_widths[column] - file_entry_get_name_length(entry) + COLUMN_SEPARATOR_WIDTH);
         }
         ft_printf("\n");
     }
