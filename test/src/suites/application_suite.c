@@ -4,7 +4,7 @@
 #include "CUnit/Basic.h"
 #include "mocks.h"
 #include "application.h"
-#include "identity_cache.h"
+#include "identity.h"
 
 #define SUITE_NAME "application"
 
@@ -6972,7 +6972,7 @@ static void should_limit_system_calls_to_the_requested_operation(void)
     vfs_mock_setup(tree);
     for (size_t i = 0; i < SYSTEM_CALL_CASE_COUNT; i++)
     {
-        identity_cache_clear();
+        identity_clear();
         isatty_mock_setup(1, cases[i].tty);
         trace_start();
         t_result *result = parse_arguments(cases[i].argc, cases[i].args);

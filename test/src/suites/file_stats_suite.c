@@ -3,7 +3,7 @@
 #include "CUnit/Basic.h"
 #include "mocks.h"
 #include "file_stats.h"
-#include "identity_cache.h"
+#include "identity.h"
 
 #define SUITE_NAME "file_stats"
 #define LINK_BUFFER_SIZE 300
@@ -103,7 +103,7 @@ static void should_only_check_selinux_attributes_for_symlinks(void)
     vfs_mock_setup(vfs);
     t_file_stats *stats = file_stats_get_without_following_symlinks("link");
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(stats), FILE_TYPE_SYMLINK);
     CU_ASSERT_EQUAL(file_stats_load_long(stats, 1), METADATA_READY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(stats), FILE_ACL_SELINUX_ONLY);
     CU_ASSERT(verify_that_no_error_was_printed());
@@ -268,7 +268,7 @@ static void should_return_permissions_for_a_file_and_directory(void)
 
 static void should_return_unknown_file_type_when_a_NULL_file_stats_are_specified(void)
 {
-    const t_file_type invalid = file_stats_get_file_type(NULL);
+    const t_file_type invalid = file_stats_get_type(NULL);
 
     CU_ASSERT_EQUAL(invalid, FILE_TYPE_UNKNOWN);
     CU_ASSERT(verify_that_no_error_was_printed());
@@ -294,12 +294,12 @@ static void should_return_the_file_stats_of_the_specified_non_link_files(void)
     t_file_stats *fifo_stats = file_stats_get("pipe");
     t_file_stats *socket_stats = file_stats_get("socket");
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(reg_file_stats), FILE_TYPE_REGULAR);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(dir_stats), FILE_TYPE_DIRECTORY);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(chardevice_stats), FILE_TYPE_CHARDEVICE);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(blockdevice_stats), FILE_TYPE_BLOCKDEVICE);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(fifo_stats), FILE_TYPE_FIFO);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(socket_stats), FILE_TYPE_SOCKET);
+    CU_ASSERT_EQUAL(file_stats_get_type(reg_file_stats), FILE_TYPE_REGULAR);
+    CU_ASSERT_EQUAL(file_stats_get_type(dir_stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(chardevice_stats), FILE_TYPE_CHARDEVICE);
+    CU_ASSERT_EQUAL(file_stats_get_type(blockdevice_stats), FILE_TYPE_BLOCKDEVICE);
+    CU_ASSERT_EQUAL(file_stats_get_type(fifo_stats), FILE_TYPE_FIFO);
+    CU_ASSERT_EQUAL(file_stats_get_type(socket_stats), FILE_TYPE_SOCKET);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&reg_file_stats);
@@ -333,11 +333,11 @@ static void should_return_link_file_stats_if_the_specified_files_are_symlinks_to
     t_file_stats *pipe_link_stats = file_stats_get("sym_pipe");
     t_file_stats *sock_link_stats = file_stats_get("sym_sock");
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(reg_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(char_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(block_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(pipe_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(sock_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(reg_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(char_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(block_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(pipe_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(sock_link_stats), FILE_TYPE_SYMLINK);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&reg_link_stats);
@@ -358,7 +358,7 @@ static void should_return_directory_file_stats_if_the_specified_files_are_symlin
 
     t_file_stats *dir_link_stats = file_stats_get("sym_dir");
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(dir_link_stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(dir_link_stats), FILE_TYPE_DIRECTORY);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&dir_link_stats);
@@ -374,7 +374,7 @@ static void should_return_link_file_stats_if_the_specified_file_is_a_broken_syml
 
     t_file_stats *broken_link_stats = file_stats_get("brokenLink");
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(broken_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(broken_link_stats), FILE_TYPE_SYMLINK);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&broken_link_stats);
@@ -390,7 +390,7 @@ static void should_return_link_file_stats_if_the_specified_file_is_a_looped_syml
 
     t_file_stats *looped_link_stats = file_stats_get("loopedLink");
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(looped_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(looped_link_stats), FILE_TYPE_SYMLINK);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&looped_link_stats);
@@ -412,8 +412,8 @@ static void should_return_the_correct_file_stats_if_the_specified_files_are_mult
     t_file_stats *file_link_stats = file_stats_get("fileLink2");
     t_file_stats *dir_link_stats = file_stats_get("dirLink2");
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(file_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(dir_link_stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(file_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(dir_link_stats), FILE_TYPE_DIRECTORY);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&file_link_stats);
@@ -462,22 +462,22 @@ static void should_always_return_link_file_stats_when_retrieving_stats_without_f
     t_file_stats *multiReg_stats = file_stats_get_without_following_symlinks("regLink2");
     t_file_stats *multiDir_stats = file_stats_get_without_following_symlinks("dirLink2");
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(reg_stats), FILE_TYPE_REGULAR);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(dir_stats), FILE_TYPE_DIRECTORY);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(charDev_stats), FILE_TYPE_CHARDEVICE);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(blockDev_stats), FILE_TYPE_BLOCKDEVICE);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(pipe_stats), FILE_TYPE_FIFO);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(socket_stats), FILE_TYPE_SOCKET);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symReg_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symDir_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symChar_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symBlock_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symPipe_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symSocket_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(broken_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(looped_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(multiReg_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(multiDir_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(reg_stats), FILE_TYPE_REGULAR);
+    CU_ASSERT_EQUAL(file_stats_get_type(dir_stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(charDev_stats), FILE_TYPE_CHARDEVICE);
+    CU_ASSERT_EQUAL(file_stats_get_type(blockDev_stats), FILE_TYPE_BLOCKDEVICE);
+    CU_ASSERT_EQUAL(file_stats_get_type(pipe_stats), FILE_TYPE_FIFO);
+    CU_ASSERT_EQUAL(file_stats_get_type(socket_stats), FILE_TYPE_SOCKET);
+    CU_ASSERT_EQUAL(file_stats_get_type(symReg_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(symDir_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(symChar_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(symBlock_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(symPipe_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(symSocket_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(broken_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(looped_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(multiReg_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(multiDir_stats), FILE_TYPE_SYMLINK);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&reg_stats);
@@ -620,7 +620,7 @@ static void should_return_the_link_count_for_a_file_and_directory(void)
 
 static void should_return_NULL_for_the_target_pointed_by_a_symlink_if_NULL_stats_are_passed(void)
 {
-    CU_ASSERT_PTR_NULL(file_stats_get_target_pointed_by_link(NULL));
+    CU_ASSERT_PTR_NULL(file_stats_get_link_target(NULL));
 }
 
 static void should_return_false_for_target_retrieval_failed_if_NULL_stats_are_passed(void)
@@ -639,7 +639,7 @@ static void should_return_NULL_for_the_target_pointed_by_a_symlink_if_stats_of_a
     t_file_stats *stats = file_stats_get_without_following_symlinks("noLink");
 
     file_stats_load_long(stats, 1);
-    CU_ASSERT_PTR_NULL(file_stats_get_target_pointed_by_link(stats));
+    CU_ASSERT_PTR_NULL(file_stats_get_link_target(stats));
     CU_ASSERT_FALSE(file_stats_target_retrieval_failed(stats));
 
     file_stats_destroy(&stats);
@@ -662,7 +662,7 @@ static void should_return_the_target_pointed_by_a_symlink(void)
     t_file_stats *stats = file_stats_get_without_following_symlinks("link");
 
     file_stats_load_long(stats, 1);
-    CU_ASSERT_STRING_EQUAL(file_stats_get_target_pointed_by_link(stats), long_target);
+    CU_ASSERT_STRING_EQUAL(file_stats_get_link_target(stats), long_target);
     CU_ASSERT_FALSE(file_stats_target_retrieval_failed(stats));
 
     file_stats_destroy(&stats);
@@ -680,7 +680,7 @@ static void should_return_true_for_target_retrieval_failed_if_readlink_fails(voi
 
     CU_ASSERT_FALSE(file_stats_target_retrieval_failed(stats));
     file_stats_load_long(stats, 1);
-    CU_ASSERT_PTR_NULL(file_stats_get_target_pointed_by_link(stats));
+    CU_ASSERT_PTR_NULL(file_stats_get_link_target(stats));
     CU_ASSERT_TRUE(file_stats_target_retrieval_failed(stats));
     CU_ASSERT(verify_that_the_error_printed_is(
         "ft_ls: cannot read symbolic link '%s': %s\n",
@@ -876,9 +876,9 @@ static void should_return_NULL_when_an_error_reading_symbolic_links_occurs(void)
     t_file_stats *stats = file_stats_get_without_following_symlinks("failingLink");
 
     file_stats_load_long(stats, 1);
-    const char *target = file_stats_get_target_pointed_by_link(stats);
+    const char *target = file_stats_get_link_target(stats);
     file_stats_load_long(stats, 1);
-    const char *retried_target = file_stats_get_target_pointed_by_link(stats);
+    const char *retried_target = file_stats_get_link_target(stats);
 
     CU_ASSERT_PTR_NULL(target);
     CU_ASSERT_PTR_NULL(retried_target);
@@ -924,7 +924,7 @@ static void should_cache_colliding_identities_and_failed_acl_lookups(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(tree);
-    identity_cache_clear();
+    identity_clear();
     t_file_stats *first = file_stats_get_without_following_symlinks("first");
     t_file_stats *collision = file_stats_get_without_following_symlinks("collision");
     t_file_stats *repeated = file_stats_get_without_following_symlinks("repeated");

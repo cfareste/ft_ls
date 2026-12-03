@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include "file_entry.h"
 #include "libft.h"
+#include "path_builder.h"
 
 struct s_file_entry
 {
@@ -40,7 +41,7 @@ t_file_entry *file_entry_create_with_info(const char *name, const t_file_info *i
     if (!ft_is_valid_path(name))
         return NULL;
 
-    t_file_entry *entry = ft_safe_calloc(1, sizeof(*entry));
+    t_file_entry *entry = ft_safe_calloc(1, sizeof(t_file_entry));
     file_entry_set_name(entry, name);
     entry->info.type = FILE_TYPE_UNKNOWN;
     if (info != NULL)
@@ -54,9 +55,12 @@ t_file_entry *file_entry_create(const char *name)
     return file_entry_create_with_info(name, NULL);
 }
 
-const t_file_info *file_entry_info(const t_file_entry *entry)
+const t_file_info *file_entry_get_info(const t_file_entry *entry)
 {
-    return entry ? &entry->info : NULL;
+    if (entry == NULL)
+        return NULL;
+
+    return &entry->info;
 }
 
 t_file_entry *file_entry_create_from_stats(const char *file_name, const t_file_stats *file_stats)
@@ -73,7 +77,7 @@ void file_entry_apply_basic_metadata(t_file_entry *entry, const t_file_stats *fi
     if (entry == NULL || file_stats == NULL)
         return;
 
-    const t_file_info *info = file_stats_info(file_stats);
+    const t_file_info *info = file_stats_get_info(file_stats);
     entry->info.blocks = info->blocks;
     entry->info.permissions = info->permissions;
     entry->info.type = info->type;
@@ -92,7 +96,7 @@ void file_entry_apply_long_metadata(t_file_entry *entry, const t_file_stats *fil
     if (retrieve_author)
         entry->info.author = file_stats_get_author(file_stats);
     entry->info.group = file_stats_get_group(file_stats);
-    file_entry_set_link_target(entry, file_stats_get_target_pointed_by_link(file_stats));
+    file_entry_set_link_target(entry, file_stats_get_link_target(file_stats));
     entry->info.acl_type = file_stats_get_acl_type(file_stats);
 }
 
@@ -106,7 +110,10 @@ const char *file_entry_get_name(const t_file_entry *file_entry)
 
 size_t file_entry_get_name_length(const t_file_entry *file_entry)
 {
-    return file_entry == NULL ? 0 : file_entry->name_length;
+    if (file_entry == NULL)
+        return 0;
+
+    return file_entry->name_length;
 }
 
 void file_entry_set_name(t_file_entry *entry, const char *name)
@@ -131,7 +138,10 @@ const char *file_entry_get_path(const t_file_entry *file_entry)
     if (file_entry == NULL)
         return NULL;
 
-    return file_entry->path == NULL ? file_entry->name : file_entry->path;
+    if (file_entry->path == NULL)
+        return file_entry->name;
+
+    return file_entry->path;
 }
 
 void file_entry_set_path(t_file_entry *entry, const char *path)
@@ -139,10 +149,10 @@ void file_entry_set_path(t_file_entry *entry, const char *path)
     if (entry == NULL || !ft_is_valid_path(path))
         return;
 
-    file_entry_take_path(entry, ft_safe_strdup(path));
+    file_entry_set_owned_path(entry, ft_safe_strdup(path));
 }
 
-void file_entry_take_path(t_file_entry *entry, char *path)
+void file_entry_set_owned_path(t_file_entry *entry, char *path)
 {
     if (entry == NULL)
     {
@@ -170,7 +180,7 @@ t_permissions file_entry_get_permissions(const t_file_entry *entry)
     return entry->info.permissions;
 }
 
-t_file_type file_entry_get_file_type(const t_file_entry *entry)
+t_file_type file_entry_get_type(const t_file_entry *entry)
 {
     if (entry == NULL)
         return FILE_TYPE_UNKNOWN;
@@ -178,7 +188,7 @@ t_file_type file_entry_get_file_type(const t_file_entry *entry)
     return entry->info.type;
 }
 
-void file_entry_set_file_type(t_file_entry *entry, const t_file_type file_type)
+void file_entry_set_type(t_file_entry *entry, const t_file_type file_type)
 {
     if (entry == NULL || file_type == FILE_TYPE_NONE)
         return ;
@@ -237,7 +247,7 @@ t_device file_entry_get_device(const t_file_entry *entry)
 t_date file_entry_get_modification_date(const t_file_entry *entry)
 {
     if (entry == NULL)
-        return (t_date){0};
+        return date_empty();
 
     return entry->info.modification_date;
 }
@@ -245,7 +255,7 @@ t_date file_entry_get_modification_date(const t_file_entry *entry)
 t_date file_entry_get_access_date(const t_file_entry *entry)
 {
     if (entry == NULL)
-        return (t_date){0};
+        return date_empty();
 
     return entry->info.access_date;
 }
@@ -267,17 +277,17 @@ void file_entry_set_link_target(t_file_entry *entry, const char *target)
     entry->target = ft_safe_strdup(target);
 }
 
-t_comparator_fn file_entry_comparator(const t_sort_policy policy)
+t_comparator_fn file_entry_get_comparator(const t_sort_policy policy)
 {
-    return sort_comparator(policy, compare_by_entry_name, compare_by_entry_modification_time, compare_by_entry_access_time);
+    return sort_get_comparator(policy, compare_by_entry_name, compare_by_entry_modification_time, compare_by_entry_access_time);
 }
 
 int file_entry_can_be_recursed(const t_file_entry *entry)
 {
     return entry != NULL
            && entry->info.type == FILE_TYPE_DIRECTORY
-           && !ft_are_string_equals(entry->name, ".")
-           && !ft_are_string_equals(entry->name, "..");
+           && !ft_are_string_equals(entry->name, CURRENT_DIRECTORY)
+           && !ft_are_string_equals(entry->name, PARENT_DIRECTORY);
 }
 
 void file_entry_destroy(t_file_entry **file_entry)

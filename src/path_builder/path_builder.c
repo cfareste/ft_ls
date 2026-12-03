@@ -3,8 +3,6 @@
 #include "path_builder.h"
 #include "libft.h"
 
-#define CURRENT_DIRECTORY "."
-
 char *build_full_path_with_lengths(const char *directory_path, const size_t directory_length, const char *child_path, const size_t child_length)
 {
     if (directory_path == NULL || directory_length == 0 || child_path == NULL)

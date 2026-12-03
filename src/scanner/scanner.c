@@ -27,29 +27,6 @@ typedef struct s_scan_state
     int directory_operation_failed;
 } t_scan_state;
 
-t_scanner_context *scanner_context_create(const t_parsed_arguments *parsed_arguments)
-{
-    t_scanner_context *context = ft_safe_calloc(1, sizeof(t_scanner_context));
-
-    context->retrieve_long_format_metadata = parsed_arguments_get_format(parsed_arguments) == FORMAT_LONG;
-    context->sort_by_time = parsed_arguments_get_sort_type(parsed_arguments) == SORT_TIME;
-    context->recurse = parsed_arguments_should_recurse(parsed_arguments);
-    context->color_files = parsed_arguments_should_color_files(parsed_arguments);
-    context->retrieve_author = parsed_arguments_should_print_owner(parsed_arguments);
-    context->filter_hidden_files = parsed_arguments_should_filter_hidden_files(parsed_arguments);
-
-    return context;
-}
-
-void scanner_context_destroy(t_scanner_context **context)
-{
-    if (context == NULL || *context == NULL)
-        return;
-
-    free(*context);
-    *context = NULL;
-}
-
 static void record_failed_entry(t_scan_state *state, const char *entry_path)
 {
     free(state->failed_entry_path);
@@ -113,12 +90,17 @@ static void append_entry(t_scan_state *state, const t_dir_entry *directory_entry
             entry_name, file_entry_get_name_length(entry));
 
     if (should_retrieve_stats)
-        load_entry_stats(state, entry, path ? path : entry_name);
+    {
+        const char *stats_path = path;
+        if (stats_path == NULL)
+            stats_path = entry_name;
+        load_entry_stats(state, entry, stats_path);
+    }
     else
-        file_entry_set_file_type(entry, type);
+        file_entry_set_type(entry, type);
 
-    if (state->context->color_files && file_entry_get_file_type(entry) == FILE_TYPE_SYMLINK)
-        file_entry_take_path(entry, path);
+    if (state->context->color_files && file_entry_get_type(entry) == FILE_TYPE_SYMLINK)
+        file_entry_set_owned_path(entry, path);
     else
         free(path);
 
@@ -148,18 +130,37 @@ static t_result *create_scan_result(const t_scan_state *state, t_file_entry_arra
     return result_create_successful(entries);
 }
 
+static t_scan_state create_scan_state(const t_scanner_context *context, const char *path)
+{
+    return (t_scan_state){
+        .context = context,
+        .directory_path = path,
+        .directory_path_length = ft_strlen(path),
+        .is_current_directory = ft_are_string_equals(path, CURRENT_DIRECTORY),
+        .directory_stream = directory_open(path)
+    };
+}
+
+t_scanner_context *scanner_context_create(const t_parsed_arguments *parsed_arguments)
+{
+    t_scanner_context *context = ft_safe_calloc(1, sizeof(t_scanner_context));
+
+    context->retrieve_long_format_metadata = parsed_arguments_get_format(parsed_arguments) == FORMAT_LONG;
+    context->sort_by_time = parsed_arguments_get_sort_type(parsed_arguments) == SORT_TIME;
+    context->recurse = parsed_arguments_should_recurse(parsed_arguments);
+    context->color_files = parsed_arguments_should_color_files(parsed_arguments);
+    context->retrieve_author = parsed_arguments_should_print_owner(parsed_arguments);
+    context->filter_hidden_files = parsed_arguments_should_filter_hidden_files(parsed_arguments);
+
+    return context;
+}
+
 t_result *scan(const t_scanner_context *context, const char *path)
 {
     if (context == NULL || !ft_is_valid_path(path))
         return result_create_failed(NULL, NULL);
 
-    t_scan_state state = {
-        .context = context,
-        .directory_path = path,
-        .directory_path_length = ft_strlen(path),
-        .is_current_directory = path[0] == '.' && path[1] == '\0',
-        .directory_stream = directory_open(path)
-    };
+    t_scan_state state = create_scan_state(context, path);
     if (state.directory_stream == NULL)
         return result_create_failed(NULL, path);
 
@@ -172,4 +173,13 @@ t_result *scan(const t_scanner_context *context, const char *path)
     free(state.failed_entry_path);
 
     return result;
+}
+
+void scanner_context_destroy(t_scanner_context **context)
+{
+    if (context == NULL || *context == NULL)
+        return;
+
+    free(*context);
+    *context = NULL;
 }

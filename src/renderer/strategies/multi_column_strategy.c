@@ -60,7 +60,7 @@ static void measure_columns(const t_column_layout *layout)
         info->rows = get_row_count(layout->count, info->columns);
         info->valid = 1;
         info->line_width = COLUMN_SEPARATOR_WIDTH * i;
-        info->widths = ft_safe_calloc(info->columns, sizeof(*info->widths));
+        info->widths = ft_safe_calloc(info->columns, sizeof(size_t));
     }
 
     for (unsigned int index = 0; index < layout->count; index++)
@@ -89,7 +89,7 @@ static void destroy_column_infos(t_column_info *column_infos, const size_t maxim
     free(column_infos);
 }
 
-static t_column_info *get_winning_column_info(t_column_info *column_infos, const size_t maximum_column_count)
+static const t_column_info *get_winning_column_info(const t_column_info *column_infos, const size_t maximum_column_count)
 {
     for (size_t i = maximum_column_count; i > 0; i--)
     {
@@ -137,6 +137,21 @@ static void print_entries_in_columns(const t_parsed_arguments *parsed_arguments,
     }
 }
 
+static t_column_layout create_column_layout(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array, const unsigned int file_count)
+{
+    const size_t terminal_width = get_terminal_width(parsed_arguments);
+    const size_t maximum_column_count = get_maximum_column_count(file_count, terminal_width);
+    t_column_info *column_infos = ft_safe_calloc(maximum_column_count, sizeof(t_column_info));
+
+    return (t_column_layout){
+        .entries = file_entry_array,
+        .count = file_count,
+        .terminal_width = terminal_width,
+        .candidates = maximum_column_count,
+        .infos = column_infos
+    };
+}
+
 void multi_column_strategy(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array)
 {
     if (file_entry_array == NULL)
@@ -146,23 +161,13 @@ void multi_column_strategy(const t_parsed_arguments *parsed_arguments, const t_f
     if (file_count == 0)
         return;
 
-    const size_t terminal_width = get_terminal_width(parsed_arguments);
-    const size_t maximum_column_count = get_maximum_column_count(file_count, terminal_width);
-    t_column_info *column_infos = ft_safe_calloc(maximum_column_count, sizeof(t_column_info));
-
-    const t_column_layout layout = {
-        .entries = file_entry_array,
-        .count = file_count,
-        .terminal_width = terminal_width,
-        .candidates = maximum_column_count,
-        .infos = column_infos
-    };
+    const t_column_layout layout = create_column_layout(parsed_arguments, file_entry_array, file_count);
     measure_columns(&layout);
-    const t_column_info *winner = get_winning_column_info(column_infos, maximum_column_count);
+    const t_column_info *winner = get_winning_column_info(layout.infos, layout.candidates);
     if (winner == NULL)
         single_column_strategy(parsed_arguments, file_entry_array);
     else
         print_entries_in_columns(parsed_arguments, &layout, winner);
 
-    destroy_column_infos(column_infos, maximum_column_count);
+    destroy_column_infos(layout.infos, layout.candidates);
 }

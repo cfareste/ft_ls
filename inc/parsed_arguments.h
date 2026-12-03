@@ -6,10 +6,10 @@
 
 typedef struct s_parsed_arguments t_parsed_arguments;
 
-t_result *parse_arguments(int num_of_arguments, const char **arguments);
-const t_file_operands *parsed_arguments_operands(const t_parsed_arguments *arguments);
+t_result *parse_arguments(int num_of_arguments, const char *const *arguments);
+const t_file_operands *parsed_arguments_get_operands(const t_parsed_arguments *arguments);
 t_format parsed_arguments_get_format(const t_parsed_arguments *arguments);
-t_sort_policy parsed_arguments_sort_policy(const t_parsed_arguments *arguments);
+t_sort_policy parsed_arguments_get_sort_policy(const t_parsed_arguments *arguments);
 t_sort_type parsed_arguments_get_sort_type(const t_parsed_arguments *arguments);
 t_time_type parsed_arguments_get_time_type(const t_parsed_arguments *arguments);
 int parsed_arguments_should_print_owner(const t_parsed_arguments *arguments);

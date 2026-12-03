@@ -18,10 +18,10 @@ typedef struct s_operand
     t_file_stats *stats;
 } t_operand;
 
-t_file_operands *file_operands_parse(const char **arguments, int num_of_operands, t_listing_policy policy);
-size_t file_operands_count(const t_file_operands *operands, t_operand_group group);
-t_operand file_operands_at(const t_file_operands *operands, t_operand_group group, size_t index);
+t_file_operands *file_operands_parse(const char *const *arguments, int num_of_operands, t_listing_policy policy);
+size_t file_operands_get_count(const t_file_operands *operands, t_operand_group group);
+t_operand file_operands_get_at(const t_file_operands *operands, t_operand_group group, size_t index);
 int file_operands_contains(const t_file_operands *operands, const char *path);
 int file_operands_failed(const t_file_operands *operands);
-const char *file_operands_failed_path(const t_file_operands *operands);
+const char *file_operands_get_failed_path(const t_file_operands *operands);
 void file_operands_destroy(t_file_operands **operands_ptr);

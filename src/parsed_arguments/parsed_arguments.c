@@ -13,7 +13,7 @@ struct s_parsed_arguments
     int stdout_is_terminal;
 };
 
-t_result *parse_arguments(const int num_of_arguments, const char **arguments)
+t_result *parse_arguments(const int num_of_arguments, const char *const *arguments)
 {
     if (num_of_arguments < 0 || arguments == NULL)
         return NULL;
@@ -33,13 +33,16 @@ t_result *parse_arguments(const int num_of_arguments, const char **arguments)
     parsed_arguments->operands = file_operands_parse(arguments, num_of_file_operands, parsed_arguments->options);
 
     if (file_operands_failed(parsed_arguments->operands))
-        return result_create_failed(parsed_arguments, file_operands_failed_path(parsed_arguments->operands));
+        return result_create_failed(parsed_arguments, file_operands_get_failed_path(parsed_arguments->operands));
     return result_create_successful(parsed_arguments);
 }
 
-const t_file_operands *parsed_arguments_operands(const t_parsed_arguments *arguments)
+const t_file_operands *parsed_arguments_get_operands(const t_parsed_arguments *arguments)
 {
-    return arguments == NULL ? NULL : arguments->operands;
+    if (arguments == NULL)
+        return NULL;
+
+    return arguments->operands;
 }
 
 t_format parsed_arguments_get_format(const t_parsed_arguments *arguments)
@@ -50,12 +53,13 @@ t_format parsed_arguments_get_format(const t_parsed_arguments *arguments)
     return arguments->options.format;
 }
 
-t_sort_policy parsed_arguments_sort_policy(const t_parsed_arguments *arguments)
+t_sort_policy parsed_arguments_get_sort_policy(const t_parsed_arguments *arguments)
 {
-    if (arguments == NULL)
-        return (t_sort_policy) { SORT_NAME, TIME_MTIME, 0 };
-    return (t_sort_policy) { arguments->options.sort_type, arguments->options.time_type,
-        arguments->options.sort_reverse };
+    return (t_sort_policy){
+        .type = parsed_arguments_get_sort_type(arguments),
+        .time_type = parsed_arguments_get_time_type(arguments),
+        .reverse = parsed_arguments_should_reverse_sort(arguments)
+    };
 }
 
 t_sort_type parsed_arguments_get_sort_type(const t_parsed_arguments *arguments)
@@ -124,23 +128,23 @@ int parsed_arguments_is_stdout_a_tty(const t_parsed_arguments *arguments)
 
 int parsed_arguments_is_file_operand(const t_parsed_arguments *arguments, const char *file)
 {
-    return file_operands_contains(parsed_arguments_operands(arguments), file);
+    return file_operands_contains(parsed_arguments_get_operands(arguments), file);
 }
 
 int parsed_arguments_has_multiple_file_operands(const t_parsed_arguments *arguments)
 {
-    return file_operands_count(parsed_arguments_operands(arguments), OPERANDS_ORIGINAL) > 1;
+    return file_operands_get_count(parsed_arguments_get_operands(arguments), OPERANDS_ORIGINAL) > 1;
 }
 
 int parsed_arguments_has_directory_file_operands(const t_parsed_arguments *arguments)
 {
-    return file_operands_count(parsed_arguments_operands(arguments), OPERANDS_DIRECTORIES) > 0;
+    return file_operands_get_count(parsed_arguments_get_operands(arguments), OPERANDS_DIRECTORIES) > 0;
 }
 
 int parsed_arguments_has_mixed_types_file_operands(const t_parsed_arguments *arguments)
 {
     return parsed_arguments_has_directory_file_operands(arguments)
-            && file_operands_count(parsed_arguments_operands(arguments), OPERANDS_FILES) > 0;
+            && file_operands_get_count(parsed_arguments_get_operands(arguments), OPERANDS_FILES) > 0;
 }
 
 void parsed_arguments_destroy(t_parsed_arguments **arguments)

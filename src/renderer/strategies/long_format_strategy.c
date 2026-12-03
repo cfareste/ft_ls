@@ -4,6 +4,14 @@
 #include "render_colors.h"
 #include "libft.h"
 
+#define DEVICE_SEPARATOR ", "
+#define DEVICE_SEPARATOR_WIDTH (sizeof(DEVICE_SEPARATOR) - 1)
+#define RECENT_DATE_FORMAT "%s %2d %02d:%02d "
+#define OLDER_DATE_FORMAT "%s %2d  %d "
+#define BLOCKS_PER_KIB 2
+#define UNKNOWN_FIELD "?"
+#define TOTAL_FORMAT "total %lu\n"
+
 #define SIX_MONTHS_IN_SECONDS (6 * 30 * 24 * 60 * 60)
 #define PERMISSION_COLUMN_COUNT 9
 #define MODE_BUFFER_SIZE (PERMISSION_COLUMN_COUNT + 3)
@@ -77,18 +85,6 @@ static char get_permission_character(const t_permissions permissions, const t_pe
     return '-';
 }
 
-static const char *get_month_abbreviation(const int month)
-{
-    static const char *months[] = {
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-    };
-
-    if (month < 1 || month > 12)
-        return "?";
-    return months[month - 1];
-}
-
 static void print_alignment_padding(const size_t column_width, const size_t value_width)
 {
     if (column_width > value_width)
@@ -97,11 +93,11 @@ static void print_alignment_padding(const size_t column_width, const size_t valu
 
 static t_column_widths get_column_widths(const t_file_entry_array *entries, const int show_author)
 {
-    const t_listing_widths measured = file_entry_array_widths(entries);
+    const t_listing_widths measured = file_entry_array_get_widths(entries);
 
     size_t size_width = measured.size;
-    if (measured.device && measured.device + 2 > size_width)
-        size_width = measured.device + 2;
+    if (measured.device && measured.device + DEVICE_SEPARATOR_WIDTH > size_width)
+        size_width = measured.device + DEVICE_SEPARATOR_WIDTH;
 
     return (t_column_widths){
         .link_count = measured.links,
@@ -131,7 +127,7 @@ static void print_mode_string(const t_file_entry *entry, const int has_acl)
     char mode[MODE_BUFFER_SIZE];
     size_t mode_length = PERMISSION_COLUMN_COUNT + 1;
 
-    mode[0] = get_file_type_character(file_entry_get_file_type(entry));
+    mode[0] = get_file_type_character(file_entry_get_type(entry));
     for (size_t i = 0; i < PERMISSION_COLUMN_COUNT; i++)
         mode[i + 1] = get_permission_character(permissions, PERMISSION_COLUMNS[i]);
     if (has_acl)
@@ -151,7 +147,7 @@ static void print_link_count(const t_file_entry *entry, const t_column_widths wi
 
 static void print_padded_text(const char *text, const size_t width)
 {
-    const char *display_text = text == NULL ? "?" : text;
+    const char *display_text = text ? text : UNKNOWN_FIELD;
     const size_t text_width = ft_strlen(display_text);
 
     ft_printf("%s ", display_text);
@@ -160,12 +156,12 @@ static void print_padded_text(const char *text, const size_t width)
 
 static void print_size(const t_file_entry *entry, const t_column_widths widths)
 {
-    const t_file_type file_type = file_entry_get_file_type(entry);
+    const t_file_type file_type = file_entry_get_type(entry);
 
     if (file_type == FILE_TYPE_CHARDEVICE || file_type == FILE_TYPE_BLOCKDEVICE)
     {
         const t_device device = file_entry_get_device(entry);
-        const size_t device_width = ft_count_digits(device.major) + ft_count_digits(device.minor) + 2;
+        const size_t device_width = ft_count_digits(device.major) + ft_count_digits(device.minor) + DEVICE_SEPARATOR_WIDTH;
 
         print_alignment_padding(widths.size, device_width);
         ft_printf("%u, %u ", device.major, device.minor);
@@ -190,16 +186,16 @@ static void print_date(const time_t timestamp)
 
     if (date.timestamp >= recent_cutoff)
     {
-        ft_printf("%s %2d %02d:%02d ",
-                  get_month_abbreviation(date.month),
+        ft_printf(RECENT_DATE_FORMAT,
+                  date_get_month_abbreviation(date.month),
                   date.day,
                   date.hour,
                   date.minute);
         return;
     }
 
-    ft_printf("%s %2d  %d ",
-              get_month_abbreviation(date.month),
+    ft_printf(OLDER_DATE_FORMAT,
+              date_get_month_abbreviation(date.month),
               date.day,
               date.year);
 }
@@ -208,12 +204,12 @@ static void print_failed_entry(const t_file_entry *entry, const t_column_widths 
 {
     print_mode_string(entry, has_acl);
     print_alignment_padding(widths.link_count, 1);
-    ft_printf("? ");
+    ft_printf(UNKNOWN_FIELD " ");
     if (widths.show_author)
         print_padded_text(NULL, widths.author);
     print_padded_text(NULL, widths.group);
     print_alignment_padding(widths.size, 1);
-    ft_printf("? ?");
+    ft_printf(UNKNOWN_FIELD " " UNKNOWN_FIELD);
     print_alignment_padding(widths.date, 1);
     ft_printf(" %s\n", file_entry_get_name(entry));
 }
@@ -221,7 +217,7 @@ static void print_failed_entry(const t_file_entry *entry, const t_column_widths 
 static void print_entry(const t_long_listing *listing, const t_file_entry *entry)
 {
     const t_column_widths widths = listing->widths;
-    if (file_entry_get_file_type(entry) == FILE_TYPE_UNKNOWN)
+    if (file_entry_get_type(entry) == FILE_TYPE_UNKNOWN)
     {
         print_failed_entry(entry, widths, listing->has_acl);
         return;
@@ -241,24 +237,30 @@ static void print_entry(const t_long_listing *listing, const t_file_entry *entry
     ft_printf("\n");
 }
 
-void directory_entries_prefix_long_format_strategy(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array)
+static t_long_listing create_long_listing(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array)
 {
-    (void)parsed_arguments;
-    const unsigned long total_blocks = (file_entry_array_get_total_blocks(file_entry_array) + 1) / 2;
-
-    ft_printf("total %lu\n", total_blocks);
-}
-
-void long_format_strategy(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array)
-{
-    const unsigned int count = file_entry_array_get_length(file_entry_array);
     const int show_author = parsed_arguments_should_print_owner(parsed_arguments);
-    const t_long_listing listing = {
+
+    return (t_long_listing){
         .arguments = parsed_arguments,
         .widths = get_column_widths(file_entry_array, show_author),
         .has_acl = file_entry_array_has_acl(file_entry_array),
         .time_type = parsed_arguments_get_time_type(parsed_arguments)
     };
+}
+
+void directory_entries_prefix_long_format_strategy(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array)
+{
+    (void)parsed_arguments;
+    const unsigned long total_blocks = (file_entry_array_get_total_blocks(file_entry_array) + 1) / BLOCKS_PER_KIB;
+
+    ft_printf(TOTAL_FORMAT, total_blocks);
+}
+
+void long_format_strategy(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array)
+{
+    const unsigned int count = file_entry_array_get_length(file_entry_array);
+    const t_long_listing listing = create_long_listing(parsed_arguments, file_entry_array);
 
     for (unsigned int i = 0; i < count; i++)
         print_entry(&listing, file_entry_array_get_at(file_entry_array, i));

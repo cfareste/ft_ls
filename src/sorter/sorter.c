@@ -30,7 +30,7 @@ static void merge_ranges(void **array, const size_t count, const size_t middle, 
     while (right < count)
         merge->buffer[output++] = array[right++];
 
-    ft_memcpy(array, merge->buffer, count * sizeof(*array));
+    ft_memcpy(array, merge->buffer, count * sizeof(void *));
 }
 
 static void merge_sort(void **array, const size_t count, const t_merge *merge)
@@ -51,7 +51,7 @@ int compare_dated_names(const t_date first, const t_date second, const char *fir
     return order == 0 ? ft_strcmp(first_name, second_name) : order;
 }
 
-t_comparator_fn sort_comparator(const t_sort_policy policy, const t_comparator_fn name, const t_comparator_fn modified, const t_comparator_fn accessed)
+t_comparator_fn sort_get_comparator(const t_sort_policy policy, const t_comparator_fn name, const t_comparator_fn modified, const t_comparator_fn accessed)
 {
     if (policy.type != SORT_TIME)
         return name;
@@ -64,7 +64,11 @@ void sort_pointer_array(void **array, const size_t count, const t_sort_policy po
     if (array == NULL || count < 2 || compare == NULL || policy.type == SORT_NONE)
         return;
 
-    const t_merge merge = { ft_safe_calloc(count, sizeof(*array)), compare, policy.reverse };
+    const t_merge merge = {
+        .buffer = ft_safe_calloc(count, sizeof(void *)),
+        .compare = compare,
+        .reverse = policy.reverse
+    };
     merge_sort(array, count, &merge);
     free(merge.buffer);
 }

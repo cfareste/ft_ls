@@ -40,9 +40,9 @@ static t_file_entry *create_failed_entry(const char *name, const char *link_targ
 
     if (link_target != NULL)
     {
-        file_entry_set_file_type(entry, FILE_TYPE_SYMLINK);
+        file_entry_set_type(entry, FILE_TYPE_SYMLINK);
         file_entry_set_link_target(entry, link_target);
-        file_entry_set_file_type(entry, FILE_TYPE_UNKNOWN);
+        file_entry_set_type(entry, FILE_TYPE_UNKNOWN);
     }
     return entry;
 }
@@ -137,7 +137,7 @@ static void should_color_symlinks_and_their_targets_and_mark_broken_links(void)
     const char *args[] = { "--color", "link", NULL };
     get_parsed_arguments_result(2, args);
     t_file_entry *entry = file_entry_create("link");
-    file_entry_set_file_type(entry, FILE_TYPE_SYMLINK);
+    file_entry_set_type(entry, FILE_TYPE_SYMLINK);
     file_entry_set_link_target(entry, "target");
 
     render_colors_print_name_with_target(parsed_arguments, entry);
@@ -146,7 +146,7 @@ static void should_color_symlinks_and_their_targets_and_mark_broken_links(void)
 
     reset_printing_buffer();
     t_file_entry *broken_entry = file_entry_create("broken");
-    file_entry_set_file_type(broken_entry, FILE_TYPE_SYMLINK);
+    file_entry_set_type(broken_entry, FILE_TYPE_SYMLINK);
     file_entry_set_link_target(broken_entry, "missing");
     render_colors_print_name_with_target(parsed_arguments, broken_entry);
     CU_ASSERT(verify_that_the_output_printed_is(
@@ -691,7 +691,7 @@ static void should_render_one_entry_with_long_format(void)
         .timestamp = vfs_mock_make_timestamp(12, 12, 2100, 12, 30, 0)
     }
     });
-    file_entry_set_file_type(entry, FILE_TYPE_REGULAR);
+    file_entry_set_type(entry, FILE_TYPE_REGULAR);
     file_entry_array_push(file_entry_array, entry);
     t_render_context *context = render_context_create(parsed_arguments);
 

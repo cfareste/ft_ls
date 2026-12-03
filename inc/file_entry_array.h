@@ -23,4 +23,4 @@ int file_entry_array_has_acl(const t_file_entry_array *file_entry_array);
 long file_entry_array_get_total_blocks(const t_file_entry_array *file_entry_array);
 void file_entry_array_sort(const t_file_entry_array *file_entry_array, t_sort_policy policy);
 void file_entry_array_destroy(t_file_entry_array **file_entry_array);
-t_listing_widths file_entry_array_widths(const t_file_entry_array *array);
+t_listing_widths file_entry_array_get_widths(const t_file_entry_array *array);

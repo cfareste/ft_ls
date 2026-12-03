@@ -1,4 +1,4 @@
-#include "identity_cache.h"
+#include "identity.h"
 #include "suites.h"
 #include "CUnit/CUnit.h"
 #include "CUnit/Basic.h"
@@ -27,7 +27,7 @@ int	main(void)
 	CU_basic_run_tests();
 	const unsigned int failures = CU_get_number_of_failures();
 	CU_cleanup_registry();
-	identity_cache_clear();
+	identity_clear();
 
 	return failures ? 1 : 0;
 }

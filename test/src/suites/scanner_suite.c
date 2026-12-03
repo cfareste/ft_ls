@@ -69,7 +69,7 @@ static void assert_file_entry_name_is(const t_file_entry *file_entry, const char
 
 static void assert_file_entry_file_type_is(const t_file_entry *file_entry, const t_file_type file_type)
 {
-    CU_ASSERT_EQUAL(file_entry_get_file_type(file_entry), file_type);
+    CU_ASSERT_EQUAL(file_entry_get_type(file_entry), file_type);
 }
 
 static void assert_file_entry_array_names_are(const char **files_names)

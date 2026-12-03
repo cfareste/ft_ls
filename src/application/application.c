@@ -29,13 +29,13 @@ static t_file_entry *create_file_operand_entry(const t_parsed_arguments *parsed_
 
 static t_file_entry_array *create_non_directory_entry_array(const t_parsed_arguments *parsed_arguments)
 {
-    const t_file_operands *operands = parsed_arguments_operands(parsed_arguments);
-    const size_t count = file_operands_count(operands, OPERANDS_FILES);
+    const t_file_operands *operands = parsed_arguments_get_operands(parsed_arguments);
+    const size_t count = file_operands_get_count(operands, OPERANDS_FILES);
     t_file_entry_array *entries = file_entry_array_create();
 
     for (size_t i = 0; i < count; i++)
     {
-        const t_operand item = file_operands_at(operands, OPERANDS_FILES, i);
+        const t_operand item = file_operands_get_at(operands, OPERANDS_FILES, i);
         t_file_entry *entry = create_file_operand_entry(parsed_arguments, item.name, item.stats);
         file_entry_array_push(entries, entry);
     }
@@ -48,13 +48,13 @@ static void include_directory_operand_widths(const t_parsed_arguments *parsed_ar
     if (parsed_arguments_get_format(parsed_arguments) != FORMAT_LONG || !parsed_arguments_has_mixed_types_file_operands(parsed_arguments))
         return;
 
-    const t_file_operands *operands = parsed_arguments_operands(parsed_arguments);
-    const size_t count = file_operands_count(operands, OPERANDS_DIRECTORIES);
+    const t_file_operands *operands = parsed_arguments_get_operands(parsed_arguments);
+    const size_t count = file_operands_get_count(operands, OPERANDS_DIRECTORIES);
     const int show_author = parsed_arguments_should_print_owner(parsed_arguments);
 
     for (size_t i = 0; i < count; i++)
     {
-        const t_file_stats *operand_stats = file_operands_at(operands, OPERANDS_DIRECTORIES, i).stats;
+        const t_file_stats *operand_stats = file_operands_get_at(operands, OPERANDS_DIRECTORIES, i).stats;
 
         file_entry_array_update_widths_from_stats(entries, operand_stats, show_author);
     }
@@ -119,7 +119,7 @@ static void process_directory(t_application_context *context, const char *direct
 {
     t_file_entry_array *entries = scan_directory(context, directory_path);
 
-    file_entry_array_sort(entries, parsed_arguments_sort_policy(context->parsed_arguments));
+    file_entry_array_sort(entries, parsed_arguments_get_sort_policy(context->parsed_arguments));
     render_directory(context->render_context, directory_path, entries);
 
     if (parsed_arguments_should_recurse(context->parsed_arguments))
@@ -130,12 +130,12 @@ static void process_directory(t_application_context *context, const char *direct
 
 static void process_directory_file_operands(t_application_context *context)
 {
-    const t_file_operands *operands = parsed_arguments_operands(context->parsed_arguments);
-    const size_t count = file_operands_count(operands, OPERANDS_DIRECTORIES);
+    const t_file_operands *operands = parsed_arguments_get_operands(context->parsed_arguments);
+    const size_t count = file_operands_get_count(operands, OPERANDS_DIRECTORIES);
 
     for (size_t i = 0; i < count; i++)
     {
-        process_directory(context, file_operands_at(operands, OPERANDS_DIRECTORIES, i).name);
+        process_directory(context, file_operands_get_at(operands, OPERANDS_DIRECTORIES, i).name);
     }
 }
 
@@ -146,12 +146,14 @@ static void process_file_operands(t_application_context *context)
     process_directory_file_operands(context);
 }
 
-static void initialize_context(t_application_context *context, const t_parsed_arguments *parsed_arguments, const t_result *parsing_arguments_result)
+static t_application_context create_context(const t_parsed_arguments *parsed_arguments, const t_result *parsing_arguments_result)
 {
-    context->parsed_arguments = parsed_arguments;
-    context->render_context = render_context_create(parsed_arguments);
-    context->scanner_context = scanner_context_create(parsed_arguments);
-    context->error_code = result_has_failed(parsing_arguments_result) ? FT_LS_APPLICATION_MAJOR_ERROR : FT_LS_APPLICATION_SUCCESS;
+    return (t_application_context){
+        .parsed_arguments = parsed_arguments,
+        .render_context = render_context_create(parsed_arguments),
+        .scanner_context = scanner_context_create(parsed_arguments),
+        .error_code = result_has_failed(parsing_arguments_result) ? FT_LS_APPLICATION_MAJOR_ERROR : FT_LS_APPLICATION_SUCCESS
+    };
 }
 
 static void destroy_context(t_application_context *context)
@@ -166,8 +168,7 @@ t_ft_ls_error_code application_run(const t_result *parsing_arguments_result)
     if (parsed_arguments == NULL)
         return FT_LS_APPLICATION_MAJOR_ERROR;
 
-    t_application_context context;
-    initialize_context(&context, parsed_arguments, parsing_arguments_result);
+    t_application_context context = create_context(parsed_arguments, parsing_arguments_result);
 
     process_file_operands(&context);
 

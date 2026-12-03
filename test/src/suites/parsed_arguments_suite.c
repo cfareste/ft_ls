@@ -14,7 +14,7 @@ static t_parsed_arguments *sut;
 
 static t_operand operand_at(t_operand_group group, size_t index)
 {
-    return file_operands_at(parsed_arguments_operands(sut), group, index);
+    return file_operands_get_at(parsed_arguments_get_operands(sut), group, index);
 }
 
 static void test_setup(void)
@@ -79,9 +79,9 @@ static void should_sort_all_operands_together_without_following_symlinks_with_d(
     CU_ASSERT_PTR_NOT_NULL_FATAL(operand_at(OPERANDS_FILES, 2).name);
     CU_ASSERT_STRING_EQUAL(operand_at(OPERANDS_FILES, 2).name, "dir");
     CU_ASSERT_PTR_NULL(operand_at(OPERANDS_FILES, 3).name);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_FILES, 0).stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_FILES, 1).stats), FILE_TYPE_REGULAR);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_FILES, 2).stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_FILES, 0).stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_FILES, 1).stats), FILE_TYPE_REGULAR);
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_FILES, 2).stats), FILE_TYPE_DIRECTORY);
     CU_ASSERT(verify_that_no_error_was_printed());
 }
 
@@ -101,7 +101,7 @@ static void should_include_stats_for_the_implicit_operand_with_d(void)
     CU_ASSERT_PTR_NOT_NULL_FATAL(operand_at(OPERANDS_FILES, 0).name);
     CU_ASSERT_STRING_EQUAL(operand_at(OPERANDS_FILES, 0).name, ".");
     CU_ASSERT_PTR_NULL(operand_at(OPERANDS_FILES, 1).name);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_FILES, 0).stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_FILES, 0).stats), FILE_TYPE_DIRECTORY);
     CU_ASSERT(verify_that_no_error_was_printed());
 }
 
@@ -250,7 +250,7 @@ static void should_return_default_values_if_arguments_are_NULL(void)
 static void should_return_NULL_non_directory_file_operands_if_NULL_parsed_arguments_are_passed(void)
 {
 
-    CU_ASSERT_PTR_NULL(parsed_arguments_operands(NULL));
+    CU_ASSERT_PTR_NULL(parsed_arguments_get_operands(NULL));
     CU_ASSERT(verify_that_no_error_was_printed());
 }
 
@@ -299,7 +299,7 @@ static void should_classify_a_symlink_to_a_directory_as_non_directory_with_long_
 
 
     CU_ASSERT_STRING_EQUAL(operand_at(OPERANDS_FILES, 0).name, "link");
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_FILES, 0).stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_FILES, 0).stats), FILE_TYPE_SYMLINK);
     CU_ASSERT_PTR_NULL(operand_at(OPERANDS_DIRECTORIES, 0).name);
     CU_ASSERT_TRUE(result_has_succeed(parsed_arguments_result));
     CU_ASSERT(verify_that_no_error_was_printed());
@@ -360,10 +360,10 @@ static void should_keep_link_metadata_when_immediate_directories_override_recurs
     CU_ASSERT_TRUE_FATAL(result_has_succeed(parsed_arguments_result));
     CU_ASSERT_PTR_NOT_NULL_FATAL(operand_at(OPERANDS_FILES, 0).name);
     CU_ASSERT_STRING_EQUAL(operand_at(OPERANDS_FILES, 0).name, "dir");
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_FILES, 0).stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_FILES, 0).stats), FILE_TYPE_DIRECTORY);
     CU_ASSERT_PTR_NOT_NULL_FATAL(operand_at(OPERANDS_FILES, 1).name);
     CU_ASSERT_STRING_EQUAL(operand_at(OPERANDS_FILES, 1).name, "link");
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_FILES, 1).stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_FILES, 1).stats), FILE_TYPE_SYMLINK);
     CU_ASSERT_PTR_NULL(operand_at(OPERANDS_FILES, 2).name);
     CU_ASSERT_PTR_NULL(operand_at(OPERANDS_DIRECTORIES, 0).name);
     CU_ASSERT_FALSE(parsed_arguments_should_recurse(sut));
@@ -372,7 +372,7 @@ static void should_keep_link_metadata_when_immediate_directories_override_recurs
 
 static void should_return_NULL_stats_if_NULL_parsed_arguments_are_passed(void)
 {
-    CU_ASSERT_PTR_NULL(file_operands_at(NULL, OPERANDS_FILES, 0).stats);
+    CU_ASSERT_PTR_NULL(file_operands_get_at(NULL, OPERANDS_FILES, 0).stats);
 }
 
 static void should_return_combined_operand_stats_in_argument_order(void)
@@ -388,14 +388,14 @@ static void should_return_combined_operand_stats_in_argument_order(void)
     const char *args[] = { "-l", "z_file", "missing", "directory", "a_file", NULL };
     get_parsed_arguments_result(5, args);
 
-    size_t count = file_operands_count(parsed_arguments_operands(sut), OPERANDS_ORIGINAL);
+    size_t count = file_operands_get_count(parsed_arguments_get_operands(sut), OPERANDS_ORIGINAL);
 
     CU_ASSERT_TRUE(result_has_failed(parsed_arguments_result));
-    CU_ASSERT_PTR_NOT_NULL_FATAL(parsed_arguments_operands(sut));
+    CU_ASSERT_PTR_NOT_NULL_FATAL(parsed_arguments_get_operands(sut));
     CU_ASSERT_EQUAL_FATAL(count, 4);
     CU_ASSERT_PTR_EQUAL(operand_at(OPERANDS_ORIGINAL, 0).stats, operand_at(OPERANDS_FILES, 1).stats);
     CU_ASSERT_PTR_NULL(operand_at(OPERANDS_ORIGINAL, 1).stats);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_ORIGINAL, 2).stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_ORIGINAL, 2).stats), FILE_TYPE_DIRECTORY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(operand_at(OPERANDS_ORIGINAL, 2).stats), FILE_ACL_REAL);
     CU_ASSERT_PTR_EQUAL(operand_at(OPERANDS_ORIGINAL, 3).stats, operand_at(OPERANDS_FILES, 0).stats);
 }
@@ -415,10 +415,10 @@ static void should_return_stats_for_non_directory_file_operands_in_sorted_order(
     get_parsed_arguments_result(4, args);
 
 
-    CU_ASSERT_PTR_NOT_NULL(parsed_arguments_operands(sut));
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_FILES, 0).stats), FILE_TYPE_REGULAR);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_FILES, 1).stats), FILE_TYPE_FIFO);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(operand_at(OPERANDS_FILES, 2).stats), FILE_TYPE_SOCKET);
+    CU_ASSERT_PTR_NOT_NULL(parsed_arguments_get_operands(sut));
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_FILES, 0).stats), FILE_TYPE_REGULAR);
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_FILES, 1).stats), FILE_TYPE_FIFO);
+    CU_ASSERT_EQUAL(file_stats_get_type(operand_at(OPERANDS_FILES, 2).stats), FILE_TYPE_SOCKET);
     CU_ASSERT_PTR_NULL(operand_at(OPERANDS_FILES, 3).stats);
     CU_ASSERT_TRUE(result_has_succeed(parsed_arguments_result));
     CU_ASSERT(verify_that_no_error_was_printed());
@@ -427,7 +427,7 @@ static void should_return_stats_for_non_directory_file_operands_in_sorted_order(
 static void should_return_NULL_directory_file_operands_if_NULL_parsed_arguments_are_passed(void)
 {
 
-    CU_ASSERT_PTR_NULL(parsed_arguments_operands(NULL));
+    CU_ASSERT_PTR_NULL(parsed_arguments_get_operands(NULL));
     CU_ASSERT(verify_that_no_error_was_printed());
 }
 

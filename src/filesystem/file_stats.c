@@ -1,4 +1,3 @@
-#include "identity_cache.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -8,13 +7,17 @@
 #include <unistd.h>
 #include "libft.h"
 #include "file_stats.h"
+#include "identity.h"
 #include "error_reporter.h"
 
 #define STATS_RETRIEVAL_ERROR (-1)
 #define STATS_RETRIEVAL_SUCCESS 0
-#define ACL_ATTRIBUTE_COUNT 3
+#define ACCESS_ACL_NAME "system.posix_acl_access"
+#define DEFAULT_ACL_NAME "system.posix_acl_default"
+#define SELINUX_NAME "security.selinux"
 #define DEFAULT_TARGET_BUFFER_SIZE 128
-#define MAX_SAFE_TARGET_BUFFER_SIZE ((SIZE_MAX - 1) / 2)
+#define TARGET_BUFFER_GROWTH 2
+#define MAX_SAFE_TARGET_BUFFER_SIZE ((SIZE_MAX - 1) / TARGET_BUFFER_GROWTH)
 
 struct s_file_stats
 {
@@ -34,6 +37,35 @@ typedef enum e_acl_xattr_status
     ACL_XATTR_UNKNOWN_CONTINUE,
     ACL_XATTR_UNKNOWN_STOP
 } t_acl_xattr_status;
+
+enum e_acl_attribute_index
+{
+    ACCESS_ACL,
+    DEFAULT_ACL,
+    SELINUX,
+    ACL_ATTRIBUTE_COUNT
+};
+
+typedef struct s_acl_attribute
+{
+    const char *name;
+    t_file_acl_type present;
+} t_acl_attribute;
+
+static const t_acl_attribute attributes[ACL_ATTRIBUTE_COUNT] = {
+    [ACCESS_ACL] = {
+        .name = ACCESS_ACL_NAME,
+        .present = FILE_ACL_REAL
+    },
+    [DEFAULT_ACL] = {
+        .name = DEFAULT_ACL_NAME,
+        .present = FILE_ACL_REAL
+    },
+    [SELINUX] = {
+        .name = SELINUX_NAME,
+        .present = FILE_ACL_SELINUX_ONLY
+    }
+};
 
 static int should_retrieve_file_stats_without_following_symlinks(const int retrieve_error, const struct stat *stats)
 {
@@ -124,15 +156,6 @@ static t_acl_xattr_status get_acl_xattr_status(const t_file_stats *file_stats, c
 
 static t_file_acl_type get_file_acl_type(const t_file_stats *file_stats)
 {
-    static const struct {
-        const char *name;
-        t_file_acl_type present;
-    } attributes[ACL_ATTRIBUTE_COUNT] = {
-        { "system.posix_acl_access", FILE_ACL_REAL },
-        { "system.posix_acl_default", FILE_ACL_REAL },
-        { "security.selinux", FILE_ACL_SELINUX_ONLY }
-    };
-    enum { ACCESS_ACL, DEFAULT_ACL, SELINUX };
     const size_t first = file_stats->info.type == FILE_TYPE_SYMLINK ? SELINUX : ACCESS_ACL;
     t_file_acl_type fallback = FILE_ACL_NONE;
 
@@ -153,26 +176,33 @@ static t_file_acl_type get_file_acl_type(const t_file_stats *file_stats)
     return fallback;
 }
 
-static void initialize_stats(t_file_stats *file_stats, const char *file_path, const struct stat *stats)
+static t_file_info create_file_info(const struct stat *stats)
 {
-    file_stats->file_name = ft_safe_strdup(file_path);
-    file_stats->info.blocks = stats->st_blocks;
-    file_stats->info.permissions = get_file_permissions(stats->st_mode);
-    file_stats->info.type = get_file_type(stats->st_mode);
-    file_stats->info.acl_type = FILE_ACL_UNKNOWN;
-    file_stats->info.link_count = stats->st_nlink;
-    file_stats->author_id = stats->st_uid;
-    file_stats->group_id = stats->st_gid;
-    file_stats->info.size = stats->st_size;
+    t_file_info info = {
+        .blocks = stats->st_blocks,
+        .permissions = get_file_permissions(stats->st_mode),
+        .type = get_file_type(stats->st_mode),
+        .acl_type = FILE_ACL_UNKNOWN,
+        .link_count = stats->st_nlink,
+        .size = stats->st_size,
+        .modification_date = {
+            .timestamp = stats->st_mtime,
+            .nanoseconds = stats->st_mtim.tv_nsec
+        },
+        .access_date = {
+            .timestamp = stats->st_atime,
+            .nanoseconds = stats->st_atim.tv_nsec
+        }
+    };
+
     if (S_ISCHR(stats->st_mode) || S_ISBLK(stats->st_mode))
     {
-        file_stats->info.device.major = major(stats->st_rdev);
-        file_stats->info.device.minor = minor(stats->st_rdev);
+        info.device = (t_device){
+            .major = major(stats->st_rdev),
+            .minor = minor(stats->st_rdev)
+        };
     }
-    file_stats->info.modification_date.timestamp = stats->st_mtime;
-    file_stats->info.modification_date.nanoseconds = stats->st_mtim.tv_nsec;
-    file_stats->info.access_date.timestamp = stats->st_atime;
-    file_stats->info.access_date.nanoseconds = stats->st_atim.tv_nsec;
+    return info;
 }
 
 static int retrieve_target_pointed_by_link(t_file_stats *stats)
@@ -195,7 +225,7 @@ static int retrieve_target_pointed_by_link(t_file_stats *stats)
         if ((size_t)target_length < target_buffer_size)
             return 0;
 
-        const size_t new_buffer_size = target_buffer_size * 2;
+        const size_t new_buffer_size = target_buffer_size * TARGET_BUFFER_GROWTH;
         stats->target = ft_safe_realloc(stats->target, target_buffer_size + 1, new_buffer_size + 1);
         target_buffer_size = new_buffer_size;
     }
@@ -207,9 +237,14 @@ static int retrieve_target_pointed_by_link(t_file_stats *stats)
 
 static t_file_stats *from_stat(const char *path, const struct stat *raw)
 {
-    t_file_stats *stats = ft_safe_calloc(1, sizeof(*stats));
+    t_file_stats *stats = ft_safe_calloc(1, sizeof(t_file_stats));
 
-    initialize_stats(stats, path, raw);
+    *stats = (t_file_stats){
+        .file_name = ft_safe_strdup(path),
+        .info = create_file_info(raw),
+        .author_id = raw->st_uid,
+        .group_id = raw->st_gid
+    };
 
     return stats;
 }
@@ -266,7 +301,7 @@ t_permissions file_stats_get_permissions(const t_file_stats *stats)
     return stats->info.permissions;
 }
 
-t_file_type file_stats_get_file_type(const t_file_stats *stats)
+t_file_type file_stats_get_type(const t_file_stats *stats)
 {
     if (stats == NULL)
         return FILE_TYPE_UNKNOWN;
@@ -280,10 +315,10 @@ t_metadata_status file_stats_load_long(t_file_stats *stats, const int include_ow
         return METADATA_FAILED;
 
     if (include_owner && stats->info.author == NULL)
-        stats->info.author = identity_cache_author(stats->author_id);
+        stats->info.author = identity_get_author(stats->author_id);
     if (!stats->long_metadata_loaded)
     {
-        stats->info.group = identity_cache_group(stats->group_id);
+        stats->info.group = identity_get_group(stats->group_id);
         if (stats->info.type == FILE_TYPE_SYMLINK)
             stats->target_retrieval_failed = retrieve_target_pointed_by_link(stats) == -1;
         stats->info.acl_type = get_file_acl_type(stats);
@@ -296,7 +331,10 @@ t_metadata_status file_stats_load_long(t_file_stats *stats, const int include_ow
 
 t_file_acl_type file_stats_get_acl_type(const t_file_stats *stats)
 {
-    return stats == NULL ? FILE_ACL_UNKNOWN : stats->info.acl_type;
+    if (stats == NULL)
+        return FILE_ACL_UNKNOWN;
+
+    return stats->info.acl_type;
 }
 
 nlink_t file_stats_get_link_count(const t_file_stats *stats)
@@ -309,12 +347,18 @@ nlink_t file_stats_get_link_count(const t_file_stats *stats)
 
 const char *file_stats_get_author(const t_file_stats *stats)
 {
-    return stats == NULL ? NULL : stats->info.author;
+    if (stats == NULL)
+        return NULL;
+
+    return stats->info.author;
 }
 
 const char *file_stats_get_group(const t_file_stats *stats)
 {
-    return stats == NULL ? NULL : stats->info.group;
+    if (stats == NULL)
+        return NULL;
+
+    return stats->info.group;
 }
 
 off_t file_stats_get_size(const t_file_stats *stats)
@@ -336,7 +380,7 @@ t_device file_stats_get_device(const t_file_stats *stats)
 t_date file_stats_get_modification_date(const t_file_stats *stats)
 {
     if (stats == NULL)
-        return (t_date){0};
+        return date_empty();
 
     return stats->info.modification_date;
 }
@@ -344,14 +388,17 @@ t_date file_stats_get_modification_date(const t_file_stats *stats)
 t_date file_stats_get_access_date(const t_file_stats *stats)
 {
     if (stats == NULL)
-        return (t_date){0};
+        return date_empty();
 
     return stats->info.access_date;
 }
 
-const char *file_stats_get_target_pointed_by_link(const t_file_stats *stats)
+const char *file_stats_get_link_target(const t_file_stats *stats)
 {
-    return stats == NULL ? NULL : stats->target;
+    if (stats == NULL)
+        return NULL;
+
+    return stats->target;
 }
 
 int file_stats_target_retrieval_failed(const t_file_stats *stats)
@@ -359,9 +406,12 @@ int file_stats_target_retrieval_failed(const t_file_stats *stats)
     return stats != NULL && stats->target_retrieval_failed;
 }
 
-const t_file_info *file_stats_info(const t_file_stats *stats)
+const t_file_info *file_stats_get_info(const t_file_stats *stats)
 {
-    return stats == NULL ? NULL : &stats->info;
+    if (stats == NULL)
+        return NULL;
+
+    return &stats->info;
 }
 
 void file_stats_destroy(t_file_stats **stats)

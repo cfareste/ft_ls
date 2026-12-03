@@ -2,7 +2,7 @@
 #include <pwd.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include "identity_cache.h"
+#include "identity.h"
 #include "libft.h"
 
 #define IDENTITY_BUCKET_COUNT 256
@@ -21,14 +21,20 @@ static const char *lookup_author_name(const uintmax_t id)
 {
     const struct passwd *author = getpwuid((uid_t)id);
 
-    return author == NULL ? NULL : author->pw_name;
+    if (author == NULL)
+        return NULL;
+
+    return author->pw_name;
 }
 
 static const char *lookup_group_name(const uintmax_t id)
 {
     const struct group *group = getgrgid((gid_t)id);
 
-    return group == NULL ? NULL : group->gr_name;
+    if (group == NULL)
+        return NULL;
+
+    return group->gr_name;
 }
 
 static const char *get_cached_identity(t_cached_identity **cache, const uintmax_t id, const char *(*lookup_name)(uintmax_t))
@@ -66,17 +72,17 @@ static void clear_identity_cache(t_cached_identity **cache)
     }
 }
 
-const char *identity_cache_author(const uid_t id)
+const char *identity_get_author(const uid_t id)
 {
     return get_cached_identity(author_cache, id, lookup_author_name);
 }
 
-const char *identity_cache_group(const gid_t id)
+const char *identity_get_group(const gid_t id)
 {
     return get_cached_identity(group_cache, id, lookup_group_name);
 }
 
-void identity_cache_clear(void)
+void identity_clear(void)
 {
     clear_identity_cache(author_cache);
     clear_identity_cache(group_cache);

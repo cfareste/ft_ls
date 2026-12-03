@@ -84,7 +84,7 @@ static void should_sort_an_unsorted_array_in_reverse_order_when_reverse_option_i
     t_parsed_arguments *parsed_arguments = result_get_value(parsed_arguments_result);
     void *array[ASCII_SORT_ITEM_COUNT + 1] = { "a", "2file", ".hidden", "_file", "f", "file", "FILE", NULL };
 
-    sort_pointer_array(array, ASCII_SORT_ITEM_COUNT, parsed_arguments_sort_policy(parsed_arguments), compare_by_ascii);
+    sort_pointer_array(array, ASCII_SORT_ITEM_COUNT, parsed_arguments_get_sort_policy(parsed_arguments), compare_by_ascii);
 
     CU_ASSERT_STRING_EQUAL(array[0], "file");
     CU_ASSERT_STRING_EQUAL(array[1], "f");
@@ -106,7 +106,7 @@ static void should_preserve_array_order_when_no_sort_overrides_time_and_reverse_
     t_parsed_arguments *parsed_arguments = result_get_value(result);
     void *array[UNSORTED_ITEM_COUNT + 1] = { "b", "a", "c", NULL };
 
-    sort_pointer_array(array, UNSORTED_ITEM_COUNT, parsed_arguments_sort_policy(parsed_arguments), compare_by_ascii);
+    sort_pointer_array(array, UNSORTED_ITEM_COUNT, parsed_arguments_get_sort_policy(parsed_arguments), compare_by_ascii);
 
     CU_ASSERT_TRUE(result_has_succeed(result));
     CU_ASSERT_STRING_EQUAL(array[0], "b");

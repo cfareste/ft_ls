@@ -3,6 +3,8 @@
 #include "render_colors.h"
 #include "libft.h"
 
+#define LINK_SEPARATOR " -> "
+
 #define COLOR_NORMAL ""
 #define COLOR_DIRECTORY "\033[01;34m"
 #define COLOR_SYMLINK "\033[01;36m"
@@ -24,7 +26,11 @@
 
 #define EXTENSION_COLOR_COUNT 21
 #define FILE_TYPE_COLOR_COUNT (FILE_TYPE_SOCKET + 1)
-#define EXTENSION_COLOR(suffix, color) { suffix, sizeof(suffix) - 1, color }
+#define EXTENSION_COLOR(ext, code) { \
+    .suffix = ext, \
+    .length = sizeof(ext) - 1, \
+    .color = code \
+}
 
 typedef struct s_extension_color
 {
@@ -33,6 +39,40 @@ typedef struct s_extension_color
     const char *color;
 } t_extension_color;
 
+static const t_extension_color extensions[] = {
+    EXTENSION_COLOR(".zip", COLOR_ARCHIVE),
+    EXTENSION_COLOR(".tar", COLOR_ARCHIVE),
+    EXTENSION_COLOR(".gz", COLOR_ARCHIVE),
+    EXTENSION_COLOR(".rar", COLOR_ARCHIVE),
+    EXTENSION_COLOR(".7z", COLOR_ARCHIVE),
+    EXTENSION_COLOR(".jpg", COLOR_IMAGE),
+    EXTENSION_COLOR(".jpeg", COLOR_IMAGE),
+    EXTENSION_COLOR(".png", COLOR_IMAGE),
+    EXTENSION_COLOR(".gif", COLOR_IMAGE),
+    EXTENSION_COLOR(".mp4", COLOR_IMAGE),
+    EXTENSION_COLOR(".ppm", COLOR_IMAGE),
+    EXTENSION_COLOR(".mp3", COLOR_AUDIO),
+    EXTENSION_COLOR(".wav", COLOR_AUDIO),
+    EXTENSION_COLOR(".ogg", COLOR_AUDIO),
+    EXTENSION_COLOR(".flac", COLOR_AUDIO),
+    EXTENSION_COLOR(".aac", COLOR_AUDIO),
+    EXTENSION_COLOR(".tmp", COLOR_TEMPORARY),
+    EXTENSION_COLOR(".bak", COLOR_TEMPORARY),
+    EXTENSION_COLOR(".swp", COLOR_TEMPORARY),
+    EXTENSION_COLOR(".old", COLOR_TEMPORARY),
+    EXTENSION_COLOR("~", COLOR_TEMPORARY)
+};
+
+static const char *const colors[FILE_TYPE_COLOR_COUNT] = {
+    [FILE_TYPE_NONE] = COLOR_NORMAL,
+    [FILE_TYPE_UNKNOWN] = COLOR_NORMAL,
+    [FILE_TYPE_CHARDEVICE] = COLOR_DEVICE,
+    [FILE_TYPE_BLOCKDEVICE] = COLOR_DEVICE,
+    [FILE_TYPE_FIFO] = COLOR_FIFO,
+    [FILE_TYPE_SYMLINK] = COLOR_SYMLINK,
+    [FILE_TYPE_SOCKET] = COLOR_SOCKET
+};
+
 static int has_permission(const t_permissions permissions, const t_permissions permission)
 {
     return (permissions & permission) != 0;
@@ -40,30 +80,6 @@ static int has_permission(const t_permissions permissions, const t_permissions p
 
 static const char *get_extension_color(const char *name, const size_t name_length)
 {
-    static const t_extension_color extensions[EXTENSION_COLOR_COUNT] = {
-        EXTENSION_COLOR(".zip", COLOR_ARCHIVE),
-        EXTENSION_COLOR(".tar", COLOR_ARCHIVE),
-        EXTENSION_COLOR(".gz", COLOR_ARCHIVE),
-        EXTENSION_COLOR(".rar", COLOR_ARCHIVE),
-        EXTENSION_COLOR(".7z", COLOR_ARCHIVE),
-        EXTENSION_COLOR(".jpg", COLOR_IMAGE),
-        EXTENSION_COLOR(".jpeg", COLOR_IMAGE),
-        EXTENSION_COLOR(".png", COLOR_IMAGE),
-        EXTENSION_COLOR(".gif", COLOR_IMAGE),
-        EXTENSION_COLOR(".mp4", COLOR_IMAGE),
-        EXTENSION_COLOR(".ppm", COLOR_IMAGE),
-        EXTENSION_COLOR(".mp3", COLOR_AUDIO),
-        EXTENSION_COLOR(".wav", COLOR_AUDIO),
-        EXTENSION_COLOR(".ogg", COLOR_AUDIO),
-        EXTENSION_COLOR(".flac", COLOR_AUDIO),
-        EXTENSION_COLOR(".aac", COLOR_AUDIO),
-        EXTENSION_COLOR(".tmp", COLOR_TEMPORARY),
-        EXTENSION_COLOR(".bak", COLOR_TEMPORARY),
-        EXTENSION_COLOR(".swp", COLOR_TEMPORARY),
-        EXTENSION_COLOR(".old", COLOR_TEMPORARY),
-        EXTENSION_COLOR("~", COLOR_TEMPORARY)
-    };
-
     for (size_t i = 0; i < EXTENSION_COLOR_COUNT; i++)
     {
         const t_extension_color *extension = &extensions[i];
@@ -89,7 +105,7 @@ static const char *get_regular_file_color(const char *name, const size_t name_le
     return get_extension_color(name, name_length);
 }
 
-static const char *directory_color(const t_permissions permissions)
+static const char *get_directory_color(const t_permissions permissions)
 {
     const int sticky = has_permission(permissions, PERM_STICKY);
 
@@ -101,15 +117,8 @@ static const char *directory_color(const t_permissions permissions)
 
 static const char *get_file_color(const char *name, const size_t length, const t_file_type type, const t_permissions permissions)
 {
-    static const char *const colors[FILE_TYPE_COLOR_COUNT] = {
-        [FILE_TYPE_NONE] = COLOR_NORMAL, [FILE_TYPE_UNKNOWN] = COLOR_NORMAL,
-        [FILE_TYPE_CHARDEVICE] = COLOR_DEVICE, [FILE_TYPE_BLOCKDEVICE] = COLOR_DEVICE,
-        [FILE_TYPE_FIFO] = COLOR_FIFO, [FILE_TYPE_SYMLINK] = COLOR_SYMLINK,
-        [FILE_TYPE_SOCKET] = COLOR_SOCKET
-    };
-
     if (type == FILE_TYPE_DIRECTORY)
-        return directory_color(permissions);
+        return get_directory_color(permissions);
     if (type == FILE_TYPE_REGULAR)
         return get_regular_file_color(name, length, permissions);
     if ((unsigned)type >= FILE_TYPE_COLOR_COUNT)
@@ -120,7 +129,7 @@ static const char *get_file_color(const char *name, const size_t length, const t
 
 static const char *get_stats_color(const char *name, const t_file_stats *stats)
 {
-    return get_file_color(name, ft_strlen(name), file_stats_get_file_type(stats), file_stats_get_permissions(stats));
+    return get_file_color(name, ft_strlen(name), file_stats_get_type(stats), file_stats_get_permissions(stats));
 }
 
 static void print_colored_text(const char *text, const char *color)
@@ -141,11 +150,11 @@ static t_file_stats *get_link_target_stats(const t_file_entry *entry)
 
 static const char *get_entry_color(const t_file_entry *entry, t_file_stats **target_stats)
 {
-    if (file_entry_get_file_type(entry) != FILE_TYPE_SYMLINK)
+    if (file_entry_get_type(entry) != FILE_TYPE_SYMLINK)
         return get_file_color(
             file_entry_get_name(entry),
             file_entry_get_name_length(entry),
-            file_entry_get_file_type(entry),
+            file_entry_get_type(entry),
             file_entry_get_permissions(entry));
 
     *target_stats = get_link_target_stats(entry);
@@ -181,7 +190,7 @@ void render_colors_print_name_with_target(const t_parsed_arguments *parsed_argum
     {
         ft_printf("%s", name);
         if (target != NULL)
-            ft_printf(" -> %s", target);
+            ft_printf(LINK_SEPARATOR "%s", target);
         return;
     }
 
@@ -190,10 +199,10 @@ void render_colors_print_name_with_target(const t_parsed_arguments *parsed_argum
     print_colored_text(name, entry_color);
     if (target != NULL)
     {
-        ft_printf(" -> ");
-        const char *target_color = target_stats == NULL
-            ? COLOR_ORPHAN
-            : get_stats_color(target, target_stats);
+        ft_printf(LINK_SEPARATOR);
+        const char *target_color = COLOR_ORPHAN;
+        if (target_stats != NULL)
+            target_color = get_stats_color(target, target_stats);
         print_colored_text(target, target_color);
     }
     file_stats_destroy(&target_stats);

@@ -3,6 +3,8 @@
 #include "renderer.h"
 #include "render_strategies.h"
 
+#define PADDING_BLOCK "                                "
+
 typedef void (*t_directory_entries_prefix_strategy)(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array);
 typedef void (*t_render_entries_strategy)(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array);
 
@@ -121,14 +123,13 @@ void render_types_separator(const t_render_context *context)
 
 void render_padding(size_t width)
 {
-    static const char spaces[] = "                                ";
-    const size_t block_size = sizeof(spaces) - 1;
+    const size_t block_size = sizeof(PADDING_BLOCK) - 1;
 
     while (width >= block_size)
     {
-        ft_printf("%s", spaces);
+        ft_printf("%s", PADDING_BLOCK);
         width -= block_size;
     }
     if (width > 0)
-        ft_printf("%s", spaces + block_size - width);
+        ft_printf("%s", PADDING_BLOCK + block_size - width);
 }

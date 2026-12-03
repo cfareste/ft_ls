@@ -11,12 +11,7 @@ typedef struct s_options
     t_sort_type sort_option;
 } t_options;
 
-int options_is_option_argument(const char *argument)
-{
-    return argument != NULL && argument[0] == '-' && argument[1] != '\0';
-}
-
-static int apply_format_or_sort(t_options *options, char flag)
+static int apply_format_or_sort(t_options *options, const char flag)
 {
     t_listing_policy *policy = &options->parsed.options;
 
@@ -39,7 +34,7 @@ static int apply_format_or_sort(t_options *options, char flag)
     return 1;
 }
 
-static int parse_short_option(t_options *options, char flag)
+static int parse_short_option(t_options *options, const char flag)
 {
     t_listing_policy *policy = &options->parsed.options;
 
@@ -94,9 +89,17 @@ static void parse_terminal_options(t_options *options)
         options->parsed.options.format = FORMAT_COLUMNS;
 }
 
-t_parsed_options options_parse(const char **arguments)
+int options_is_option_argument(const char *argument)
 {
-    t_options options = { .parsed = get_default_options(), .sort_option = SORT_NOT_SET };
+    return argument != NULL && argument[0] == '-' && argument[1] != '\0';
+}
+
+t_parsed_options options_parse(const char *const *arguments)
+{
+    t_options options = {
+        .parsed = get_default_options(),
+        .sort_option = SORT_NOT_SET
+    };
 
     for (int i = 0; arguments != NULL && arguments[i] != NULL; i++)
     {
