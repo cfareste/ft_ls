@@ -1,3 +1,5 @@
+#include "parsed_arguments.h"
+#include "file_entry_array.h"
 #include "suites.h"
 #include "CUnit/CUnit.h"
 #include "CUnit/Basic.h"
@@ -6,7 +8,10 @@
 #include "render_colors.h"
 #include "mocks.h"
 
+
 #define SUITE_NAME "renderer"
+#define MIXED_WIDTH_NAME_COUNT 4
+#define UNIFORM_NAME_COUNT 6
 
 static t_result *parsed_arguments_result;
 static t_parsed_arguments *parsed_arguments;
@@ -27,24 +32,6 @@ static void get_parsed_arguments_result(const int argc, const char **args)
 {
     parsed_arguments_result = parse_arguments(argc, args);
     parsed_arguments = result_get_value(parsed_arguments_result);
-}
-
-static t_file_entry *create_entry(const char *name, const t_file_type file_type,
-                                              const t_permissions permissions, const unsigned long link_count,
-                                              const char *author, const char *group, const long size,
-                                              const t_date modification_date)
-{
-    t_file_entry *entry = file_entry_create(name);
-
-    file_entry_set_file_type(entry, file_type);
-    file_entry_set_permissions(entry, permissions);
-    file_entry_set_link_count(entry, link_count);
-    file_entry_set_author(entry, author);
-    file_entry_set_group(entry, group);
-    file_entry_set_size(entry, size);
-    file_entry_set_modification_date(entry, modification_date);
-
-    return entry;
 }
 
 static t_file_entry *create_failed_entry(const char *name, const char *link_target)
@@ -88,20 +75,41 @@ static void should_apply_extension_and_executable_colors(void)
     get_parsed_arguments_result(2, args);
 
     t_file_entry_array *entries = file_entry_array_create();
-    file_entry_array_push(entries, create_entry(
-        "archive.zip", FILE_TYPE_REGULAR, PERM_NONE, 1, NULL, NULL, 0, (t_date){0}));
-    file_entry_array_push(entries, create_entry(
-        "image.png", FILE_TYPE_REGULAR, PERM_NONE, 1, NULL, NULL, 0, (t_date){0}));
-    file_entry_array_push(entries, create_entry(
-        "song.mp3", FILE_TYPE_REGULAR, PERM_NONE, 1, NULL, NULL, 0, (t_date){0}));
-    file_entry_array_push(entries, create_entry(
-        "backup~", FILE_TYPE_REGULAR, PERM_NONE, 1, NULL, NULL, 0, (t_date){0}));
-    file_entry_array_push(entries, create_entry(
-        "program", FILE_TYPE_REGULAR, PERM_OWNER_EXECUTE, 1, NULL, NULL, 0, (t_date){0}));
-    file_entry_array_push(entries, create_entry(
-        "Makefile", FILE_TYPE_REGULAR, PERM_NONE, 1, NULL, NULL, 0, (t_date){0}));
-    file_entry_array_push(entries, create_entry(
-        "linked.zip", FILE_TYPE_REGULAR, PERM_NONE, 2, NULL, NULL, 0, (t_date){0}));
+    file_entry_array_push(entries, file_entry_create_with_info("archive.zip", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = NULL, .group = NULL, .size = 0,
+        .modification_date = (t_date){0}
+    }));
+    file_entry_array_push(entries, file_entry_create_with_info("image.png", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = NULL, .group = NULL, .size = 0,
+        .modification_date = (t_date){0}
+    }));
+    file_entry_array_push(entries, file_entry_create_with_info("song.mp3", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = NULL, .group = NULL, .size = 0,
+        .modification_date = (t_date){0}
+    }));
+    file_entry_array_push(entries, file_entry_create_with_info("backup~", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = NULL, .group = NULL, .size = 0,
+        .modification_date = (t_date){0}
+    }));
+    file_entry_array_push(entries, file_entry_create_with_info("program", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_OWNER_EXECUTE, .link_count = 1,
+        .author = NULL, .group = NULL, .size = 0,
+        .modification_date = (t_date){0}
+    }));
+    file_entry_array_push(entries, file_entry_create_with_info("Makefile", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = NULL, .group = NULL, .size = 0,
+        .modification_date = (t_date){0}
+    }));
+    file_entry_array_push(entries, file_entry_create_with_info("linked.zip", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 2,
+        .author = NULL, .group = NULL, .size = 0,
+        .modification_date = (t_date){0}
+    }));
 
     single_column_strategy(parsed_arguments, entries);
 
@@ -163,14 +171,14 @@ static void should_leave_single_column_directory_prefix_empty(void)
 
 static void should_print_entries_column_by_column_within_the_terminal_width(void)
 {
-    const char *names[] = { "a", "b", "c", "d", "e", "f" };
+    const char *names[UNIFORM_NAME_COUNT] = { "a", "b", "c", "d", "e", "f" };
     t_file_entry_array *entries = file_entry_array_create();
 
     MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(9);
     const char *args[] = { "-C", NULL };
     get_parsed_arguments_result(1, args);
-    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+    for (size_t i = 0; i < UNIFORM_NAME_COUNT; i++)
         file_entry_array_push(entries, file_entry_create(names[i]));
 
     multi_column_strategy(parsed_arguments, entries);
@@ -183,14 +191,14 @@ static void should_print_entries_column_by_column_within_the_terminal_width(void
 
 static void should_account_for_different_column_widths_when_selecting_a_layout(void)
 {
-    const char *names[] = { "a", "12345", "c", "d" };
+    const char *names[MIXED_WIDTH_NAME_COUNT] = { "a", "12345", "c", "d" };
     t_file_entry_array *entries = file_entry_array_create();
 
     MOCK_STDOUT_IS_TTY();
     MOCK_TERMINAL_COLUMNS(12);
     const char *args[] = { "-C", NULL };
     get_parsed_arguments_result(1, args);
-    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+    for (size_t i = 0; i < MIXED_WIDTH_NAME_COUNT; i++)
         file_entry_array_push(entries, file_entry_create(names[i]));
 
     multi_column_strategy(parsed_arguments, entries);
@@ -204,13 +212,14 @@ static void should_account_for_different_column_widths_when_selecting_a_layout(v
 static void should_print_the_long_format_block_total_when_the_strategy_is_called_directly(void)
 {
     t_file_entry_array *entries = file_entry_array_create();
-    t_file_entry *entry = file_entry_create("entry");
+    t_file_entry *entry = file_entry_create_with_info("entry", &(t_file_info){
+        .type = FILE_TYPE_UNKNOWN, .blocks = 5
+    });
 
     directory_entries_prefix_long_format_strategy(NULL, NULL);
     CU_ASSERT(verify_that_the_output_printed_is("total 0\n"));
 
     reset_printing_buffer();
-    file_entry_set_blocks(entry, 5);
     file_entry_array_push(entries, entry);
     directory_entries_prefix_long_format_strategy(NULL, entries);
 
@@ -229,8 +238,11 @@ static void should_render_successful_and_failed_entries_when_long_format_strateg
     long_format_strategy(NULL, entries);
     CU_ASSERT(verify_that_no_output_was_printed());
 
-    file_entry_array_push(entries, create_entry(
-        "file", FILE_TYPE_REGULAR, PERM_NONE, 1, "alice", "staff", 12, date));
+    file_entry_array_push(entries, file_entry_create_with_info("file", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = "alice", .group = "staff", .size = 12,
+        .modification_date = date
+    }));
     file_entry_array_push(entries, create_failed_entry("broken", NULL));
     long_format_strategy(NULL, entries);
 
@@ -674,16 +686,12 @@ static void should_render_one_entry_with_long_format(void)
     const char *args[] = { "-l", "file", NULL };
     get_parsed_arguments_result(2, args);
     t_file_entry_array *file_entry_array = file_entry_array_create();
-    t_file_entry *entry = file_entry_create("file");
-    file_entry_set_file_type(entry, FILE_TYPE_REGULAR);
-    file_entry_set_permissions(entry, PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_GROUP_READ | PERM_OTHER_READ);
-    file_entry_set_link_count(entry, 2);
-    file_entry_set_author(entry, "bob");
-    file_entry_set_group(entry, "developers");
-    file_entry_set_size(entry, 1024);
-    file_entry_set_modification_date(entry, (t_date){
+    t_file_entry *entry = file_entry_create_with_info("file", &(t_file_info){
+        .type = FILE_TYPE_UNKNOWN, .permissions = PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_GROUP_READ | PERM_OTHER_READ, .link_count = 2, .author = "bob", .group = "developers", .size = 1024, .modification_date = (t_date){
         .timestamp = vfs_mock_make_timestamp(12, 12, 2100, 12, 30, 0)
+    }
     });
+    file_entry_set_file_type(entry, FILE_TYPE_REGULAR);
     file_entry_array_push(file_entry_array, entry);
     t_render_context *context = render_context_create(parsed_arguments);
 
@@ -736,12 +744,16 @@ static void should_render_entries_in_long_format_aligned(void)
     const t_date modification_date = {
         .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0)
     };
-    t_file_entry *first_entry = create_entry("alpha", FILE_TYPE_REGULAR,
-                                             PERM_NONE, 1, "alice", "staff", 10,
-                                             modification_date);
-    t_file_entry *second_entry = create_entry("beta", FILE_TYPE_REGULAR,
-                                              PERM_NONE, 12, "longer-author",
-                                              "longer-group", 124, modification_date);
+    t_file_entry *first_entry = file_entry_create_with_info("alpha", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = "alice", .group = "staff", .size = 10,
+        .modification_date = modification_date
+    });
+    t_file_entry *second_entry = file_entry_create_with_info("beta", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 12,
+        .author = "longer-author", .group = "longer-group", .size = 124,
+        .modification_date = modification_date
+    });
 
     file_entry_array_push(file_entry_array, first_entry);
     file_entry_array_push(file_entry_array, second_entry);
@@ -776,15 +788,21 @@ static void should_render_missing_author_and_group_as_question_marks(void)
         .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0)
     };
     t_file_entry_array *entries = file_entry_array_create();
-    file_entry_array_push(entries, create_entry(
-        "missing-author", FILE_TYPE_REGULAR, PERM_NONE, 1,
-        NULL, "g", 1, modification_date));
-    file_entry_array_push(entries, create_entry(
-        "missing-group", FILE_TYPE_REGULAR, PERM_NONE, 1,
-        "a", NULL, 1, modification_date));
-    file_entry_array_push(entries, create_entry(
-        "valid", FILE_TYPE_REGULAR, PERM_NONE, 1,
-        "long-author", "long-group", 1, modification_date));
+    file_entry_array_push(entries, file_entry_create_with_info("missing-author", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = NULL, .group = "g", .size = 1,
+        .modification_date = modification_date
+    }));
+    file_entry_array_push(entries, file_entry_create_with_info("missing-group", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = "a", .group = NULL, .size = 1,
+        .modification_date = modification_date
+    }));
+    file_entry_array_push(entries, file_entry_create_with_info("valid", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = "long-author", .group = "long-group", .size = 1,
+        .modification_date = modification_date
+    }));
     t_render_context *context = render_context_create(parsed_arguments);
 
     render_entries(context, entries);
@@ -840,9 +858,11 @@ static void should_align_one_failed_entry_with_successful_entries_in_long_format
         .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0)
     };
     t_file_entry_array *entries = file_entry_array_create();
-    t_file_entry *valid_entry = create_entry(
-        "valid", FILE_TYPE_REGULAR, PERM_NONE, 12,
-        "long-author", "long-group", 124, modification_date);
+    t_file_entry *valid_entry = file_entry_create_with_info("valid", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 12,
+        .author = "long-author", .group = "long-group", .size = 124,
+        .modification_date = modification_date
+    });
     file_entry_array_push(entries, create_failed_entry("broken", NULL));
     file_entry_array_push(entries, valid_entry);
     t_render_context *context = render_context_create(parsed_arguments);
@@ -878,10 +898,12 @@ static void should_align_multiple_failed_entries_with_successful_entries_in_long
         .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0)
     };
     t_file_entry_array *entries = file_entry_array_create();
-    t_file_entry *valid_entry = create_entry(
-        "valid", FILE_TYPE_CHARDEVICE, PERM_NONE, 123,
-        "long-author", "long-group", 124, modification_date);
-    file_entry_set_device(valid_entry, (t_device){ .major = 123, .minor = 789 });
+    t_file_entry *valid_entry = file_entry_create_with_info("valid", &(t_file_info){
+        .type = FILE_TYPE_CHARDEVICE, .permissions = PERM_NONE, .link_count = 123,
+        .author = "long-author", .group = "long-group", .size = 124,
+        .modification_date = modification_date,
+        .device = (t_device){ .major = 123, .minor = 789 }
+    });
     file_entry_array_push(entries, valid_entry);
     file_entry_array_push(entries, create_failed_entry("broken-one", NULL));
     file_entry_array_push(entries, create_failed_entry("broken-two", NULL));
@@ -934,52 +956,61 @@ static void should_render_directory_prefix_and_aligned_long_format_entries(void)
     const t_date old_december_thirty_first = {
         .timestamp = vfs_mock_make_timestamp(31, 12, 1969, 0, 0, 0)
     };
-    t_file_entry *regular_entry = create_entry("regular", FILE_TYPE_REGULAR,
-                                               PERM_OWNER_READ | PERM_OWNER_WRITE |
-                                                   PERM_GROUP_READ | PERM_OTHER_READ,
-                                               1, "a", "g", 10, january_first);
-    t_file_entry *directory_entry = create_entry("directory", FILE_TYPE_DIRECTORY,
-                                                 PERM_OWNER_READ | PERM_OWNER_WRITE |
+    t_file_entry *regular_entry = file_entry_create_with_info("regular", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_OWNER_READ | PERM_OWNER_WRITE |
+                                                   PERM_GROUP_READ | PERM_OTHER_READ, .link_count = 1,
+        .author = "a", .group = "g", .size = 10,
+        .modification_date = january_first,
+        .blocks = 1
+    });
+    t_file_entry *directory_entry = file_entry_create_with_info("directory", &(t_file_info){
+        .type = FILE_TYPE_DIRECTORY, .permissions = PERM_OWNER_READ | PERM_OWNER_WRITE |
                                                      PERM_OWNER_EXECUTE | PERM_GROUP_READ |
                                                      PERM_GROUP_EXECUTE |
-                                                     PERM_OTHER_READ | PERM_OTHER_EXECUTE,
-                                                 12, "long-author", "long-group", 124,
-                                                 february_twelfth);
-    t_file_entry *char_device_entry = create_entry("char-device", FILE_TYPE_CHARDEVICE,
-                                                   PERM_OWNER_READ | PERM_OWNER_EXECUTE |
-                                                       PERM_SETUID,
-                                                   3, "alice", "ops", 0,
-                                                   march_ninth);
-    t_file_entry *block_device_entry = create_entry("block-device", FILE_TYPE_BLOCKDEVICE,
-                                                    PERM_STICKY, 4, "device-user",
-                                                    "device-group", 0,
-                                                    april_thirtieth);
-    t_file_entry *fifo_entry = create_entry("fifo", FILE_TYPE_FIFO,
-                                            PERM_GROUP_WRITE | PERM_SETGID, 5,
-                                            "bob", "staff", 8, may_third);
-    t_file_entry *symlink_entry = create_entry("symlink", FILE_TYPE_SYMLINK,
-                                               PERM_OWNER_READ | PERM_OWNER_WRITE |
+                                                     PERM_OTHER_READ | PERM_OTHER_EXECUTE, .link_count = 12,
+        .author = "long-author", .group = "long-group", .size = 124,
+        .modification_date = february_twelfth,
+        .blocks = 2
+    });
+    t_file_entry *char_device_entry = file_entry_create_with_info("char-device", &(t_file_info){
+        .type = FILE_TYPE_CHARDEVICE, .permissions = PERM_OWNER_READ | PERM_OWNER_EXECUTE |
+                                                       PERM_SETUID, .link_count = 3,
+        .author = "alice", .group = "ops", .size = 0,
+        .modification_date = march_ninth,
+        .blocks = 3,
+        .device = (t_device){ .major = 123, .minor = 4 }
+    });
+    t_file_entry *block_device_entry = file_entry_create_with_info("block-device", &(t_file_info){
+        .type = FILE_TYPE_BLOCKDEVICE, .permissions = PERM_STICKY, .link_count = 4,
+        .author = "device-user", .group = "device-group", .size = 0,
+        .modification_date = april_thirtieth,
+        .blocks = 4,
+        .device = (t_device){ .major = 1, .minor = 12 }
+    });
+    t_file_entry *fifo_entry = file_entry_create_with_info("fifo", &(t_file_info){
+        .type = FILE_TYPE_FIFO, .permissions = PERM_GROUP_WRITE | PERM_SETGID, .link_count = 5,
+        .author = "bob", .group = "staff", .size = 8,
+        .modification_date = may_third,
+        .blocks = 5
+    });
+    t_file_entry *symlink_entry = file_entry_create_with_info("symlink", &(t_file_info){
+        .type = FILE_TYPE_SYMLINK, .permissions = PERM_OWNER_READ | PERM_OWNER_WRITE |
                                                    PERM_OWNER_EXECUTE | PERM_SETUID |
                                                    PERM_GROUP_READ | PERM_GROUP_EXECUTE |
                                                    PERM_SETGID | PERM_OTHER_READ |
-                                                   PERM_OTHER_EXECUTE | PERM_STICKY,
-                                               6, "symlink-owner", "users", 6,
-                                                   june_twenty_first);
-    t_file_entry *socket_entry = create_entry("socket", FILE_TYPE_SOCKET,
-                                              PERM_SETUID | PERM_STICKY |
-                                                  PERM_OTHER_EXECUTE,
-                                              7,
-                                              "x", "g", 0, old_december_thirty_first);
+                                                   PERM_OTHER_EXECUTE | PERM_STICKY, .link_count = 6,
+        .author = "symlink-owner", .group = "users", .size = 6,
+        .modification_date = june_twenty_first,
+        .blocks = 6
+    });
+    t_file_entry *socket_entry = file_entry_create_with_info("socket", &(t_file_info){
+        .type = FILE_TYPE_SOCKET, .permissions = PERM_SETUID | PERM_STICKY |
+                                                  PERM_OTHER_EXECUTE, .link_count = 7,
+        .author = "x", .group = "g", .size = 0,
+        .modification_date = old_december_thirty_first,
+        .blocks = 7
+    });
 
-    file_entry_set_blocks(regular_entry, 1);
-    file_entry_set_blocks(directory_entry, 2);
-    file_entry_set_blocks(char_device_entry, 3);
-    file_entry_set_blocks(block_device_entry, 4);
-    file_entry_set_blocks(fifo_entry, 5);
-    file_entry_set_blocks(symlink_entry, 6);
-    file_entry_set_blocks(socket_entry, 7);
-    file_entry_set_device(char_device_entry, (t_device){ .major = 123, .minor = 4 });
-    file_entry_set_device(block_device_entry, (t_device){ .major = 1, .minor = 12 });
     file_entry_set_link_target(symlink_entry, "regular");
     file_entry_array_push(file_entry_array, regular_entry);
     file_entry_array_push(file_entry_array, directory_entry);
@@ -1022,12 +1053,16 @@ static void should_render_entries_with_setuid_in_long_format(void)
 
     const t_permissions permissions = PERM_SETUID | PERM_OWNER_EXECUTE;
     t_file_entry_array *file_entry_array = file_entry_array_create();
-    file_entry_array_push(file_entry_array, create_entry("file", FILE_TYPE_REGULAR, permissions, 1,
-                                                         "user", "group", 1,
-                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
-    file_entry_array_push(file_entry_array, create_entry("file2", FILE_TYPE_REGULAR, PERM_SETUID, 1,
-                                                         "user", "group", 1,
-                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
+    file_entry_array_push(file_entry_array, file_entry_create_with_info("file", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = permissions, .link_count = 1,
+        .author = "user", .group = "group", .size = 1,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }
+    }));
+    file_entry_array_push(file_entry_array, file_entry_create_with_info("file2", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_SETUID, .link_count = 1,
+        .author = "user", .group = "group", .size = 1,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }
+    }));
     t_render_context *context = render_context_create(parsed_arguments);
 
     render_entries(context, file_entry_array);
@@ -1057,12 +1092,16 @@ static void should_render_entries_with_setgid_in_long_format(void)
 
     const t_permissions permissions = PERM_SETGID | PERM_GROUP_EXECUTE;
     t_file_entry_array *file_entry_array = file_entry_array_create();
-    file_entry_array_push(file_entry_array, create_entry("file", FILE_TYPE_REGULAR, permissions, 1,
-                                                         "user", "group", 1,
-                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
-    file_entry_array_push(file_entry_array, create_entry("file2", FILE_TYPE_REGULAR, PERM_SETGID, 1,
-                                                         "user", "group", 1,
-                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
+    file_entry_array_push(file_entry_array, file_entry_create_with_info("file", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = permissions, .link_count = 1,
+        .author = "user", .group = "group", .size = 1,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }
+    }));
+    file_entry_array_push(file_entry_array, file_entry_create_with_info("file2", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_SETGID, .link_count = 1,
+        .author = "user", .group = "group", .size = 1,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }
+    }));
     t_render_context *context = render_context_create(parsed_arguments);
 
     render_entries(context, file_entry_array);
@@ -1092,12 +1131,16 @@ static void should_render_entries_with_sticky_bit_in_long_format(void)
 
     const t_permissions permissions = PERM_STICKY | PERM_OTHER_EXECUTE;
     t_file_entry_array *file_entry_array = file_entry_array_create();
-    file_entry_array_push(file_entry_array, create_entry("file", FILE_TYPE_REGULAR, permissions, 1,
-                                                         "user", "group", 1,
-                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
-    file_entry_array_push(file_entry_array, create_entry("file2", FILE_TYPE_REGULAR, PERM_STICKY, 1,
-                                                         "user", "group", 1,
-                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }));
+    file_entry_array_push(file_entry_array, file_entry_create_with_info("file", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = permissions, .link_count = 1,
+        .author = "user", .group = "group", .size = 1,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }
+    }));
+    file_entry_array_push(file_entry_array, file_entry_create_with_info("file2", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_STICKY, .link_count = 1,
+        .author = "user", .group = "group", .size = 1,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }
+    }));
     t_render_context *context = render_context_create(parsed_arguments);
 
     render_entries(context, file_entry_array);
@@ -1118,21 +1161,29 @@ static void should_render_acl_markers_for_all_entries_when_any_entry_has_acl(voi
     const t_permissions permissions = PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_GROUP_READ
         | PERM_OTHER_READ;
     t_file_entry_array *entries = file_entry_array_create();
-    t_file_entry *none_entry = create_entry("none", FILE_TYPE_REGULAR, permissions, 1,
-                                            "user", "group", 1,
-                                            (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
-    t_file_entry *unknown_entry = create_entry("unknown", FILE_TYPE_REGULAR, permissions, 1,
-                                               "user", "group", 1,
-                                               (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
-    t_file_entry *selinux_entry = create_entry("selinux", FILE_TYPE_REGULAR, permissions, 1,
-                                               "user", "group", 1,
-                                               (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
-    t_file_entry *acl_entry = create_entry("acl", FILE_TYPE_REGULAR, permissions, 1,
-                                           "user", "group", 1,
-                                           (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
-    file_entry_set_acl_type(unknown_entry, FILE_ACL_UNKNOWN);
-    file_entry_set_acl_type(selinux_entry, FILE_ACL_SELINUX_ONLY);
-    file_entry_set_acl_type(acl_entry, FILE_ACL_REAL);
+    t_file_entry *none_entry = file_entry_create_with_info("none", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = permissions, .link_count = 1,
+        .author = "user", .group = "group", .size = 1,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }
+    });
+    t_file_entry *unknown_entry = file_entry_create_with_info("unknown", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = permissions, .link_count = 1,
+        .author = "user", .group = "group", .size = 1,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) },
+        .acl_type = FILE_ACL_UNKNOWN
+    });
+    t_file_entry *selinux_entry = file_entry_create_with_info("selinux", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = permissions, .link_count = 1,
+        .author = "user", .group = "group", .size = 1,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) },
+        .acl_type = FILE_ACL_SELINUX_ONLY
+    });
+    t_file_entry *acl_entry = file_entry_create_with_info("acl", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = permissions, .link_count = 1,
+        .author = "user", .group = "group", .size = 1,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) },
+        .acl_type = FILE_ACL_REAL
+    });
     file_entry_array_push(entries, none_entry);
     file_entry_array_push(entries, unknown_entry);
     file_entry_array_push(entries, selinux_entry);
@@ -1168,17 +1219,23 @@ static void should_render_char_and_block_devices_in_long_format(void)
     const char *args[] = { "-l", "regular-file", "char-device", "block-device", NULL };
     get_parsed_arguments_result(4, args);
     t_file_entry_array *file_entry_array = file_entry_array_create();
-    t_file_entry *regular_entry = create_entry("regular-file", FILE_TYPE_REGULAR, PERM_NONE, 1,
-                                               "user", "group", 1024,
-                                               (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
-    t_file_entry *char_device_entry = create_entry("char-device", FILE_TYPE_CHARDEVICE, PERM_NONE, 1,
-                                                   "user", "group", 1024,
-                                                   (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
-    t_file_entry *block_device_entry = create_entry("block-device", FILE_TYPE_BLOCKDEVICE, PERM_NONE, 1,
-                                                    "user", "group", 2048,
-                                                    (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) });
-    file_entry_set_device(char_device_entry, (t_device){ .major = 12, .minor = 34 });
-    file_entry_set_device(block_device_entry, (t_device){ .major = 56, .minor = 78 });
+    t_file_entry *regular_entry = file_entry_create_with_info("regular-file", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_NONE, .link_count = 1,
+        .author = "user", .group = "group", .size = 1024,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) }
+    });
+    t_file_entry *char_device_entry = file_entry_create_with_info("char-device", &(t_file_info){
+        .type = FILE_TYPE_CHARDEVICE, .permissions = PERM_NONE, .link_count = 1,
+        .author = "user", .group = "group", .size = 1024,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) },
+        .device = (t_device){ .major = 12, .minor = 34 }
+    });
+    t_file_entry *block_device_entry = file_entry_create_with_info("block-device", &(t_file_info){
+        .type = FILE_TYPE_BLOCKDEVICE, .permissions = PERM_NONE, .link_count = 1,
+        .author = "user", .group = "group", .size = 2048,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(1, 1, 2100, 0, 0, 0) },
+        .device = (t_device){ .major = 56, .minor = 78 }
+    });
     file_entry_array_push(file_entry_array, regular_entry);
     file_entry_array_push(file_entry_array, char_device_entry);
     file_entry_array_push(file_entry_array, block_device_entry);
@@ -1210,10 +1267,11 @@ static void should_render_an_old_modification_file_in_long_format(void)
     get_parsed_arguments_result(2, args);
 
     t_file_entry_array *file_entry_array = file_entry_array_create();
-    file_entry_array_push(file_entry_array, create_entry("file", FILE_TYPE_REGULAR,
-                                                         PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_GROUP_READ | PERM_OTHER_READ,
-                                                         2, "bob", "developers", 1024,
-                                                         (t_date){ .timestamp = vfs_mock_make_timestamp(12, 12, 2025, 12, 30, 0) }));
+    file_entry_array_push(file_entry_array, file_entry_create_with_info("file", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_GROUP_READ | PERM_OTHER_READ, .link_count = 2,
+        .author = "bob", .group = "developers", .size = 1024,
+        .modification_date = (t_date){ .timestamp = vfs_mock_make_timestamp(12, 12, 2025, 12, 30, 0) }
+    }));
     t_render_context *context = render_context_create(parsed_arguments);
 
     render_entries(context, file_entry_array);
@@ -1241,14 +1299,18 @@ static void should_render_a_symlink_name_with_its_target_in_long_format(void)
         .timestamp = vfs_mock_make_timestamp(12, 12, 2100, 12, 30, 0)
     };
     t_file_entry_array *file_entry_array = file_entry_array_create();
-    file_entry_array_push(file_entry_array, create_entry("file", FILE_TYPE_REGULAR,
-                                                         PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_GROUP_READ | PERM_OTHER_READ,
-                                                         2, "bob", "developers", 6, modification_date));
-    t_file_entry *symlink_entry = create_entry("link", FILE_TYPE_SYMLINK,
-                                               PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_OWNER_EXECUTE |
+    file_entry_array_push(file_entry_array, file_entry_create_with_info("file", &(t_file_info){
+        .type = FILE_TYPE_REGULAR, .permissions = PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_GROUP_READ | PERM_OTHER_READ, .link_count = 2,
+        .author = "bob", .group = "developers", .size = 6,
+        .modification_date = modification_date
+    }));
+    t_file_entry *symlink_entry = file_entry_create_with_info("link", &(t_file_info){
+        .type = FILE_TYPE_SYMLINK, .permissions = PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_OWNER_EXECUTE |
                                                    PERM_GROUP_READ | PERM_GROUP_WRITE | PERM_GROUP_EXECUTE |
-                                                   PERM_OTHER_READ | PERM_OTHER_WRITE | PERM_OTHER_EXECUTE,
-                                               1, "bob", "developers", 8, modification_date);
+                                                   PERM_OTHER_READ | PERM_OTHER_WRITE | PERM_OTHER_EXECUTE, .link_count = 1,
+        .author = "bob", .group = "developers", .size = 8,
+        .modification_date = modification_date
+    });
     file_entry_set_link_target(symlink_entry, "file");
     file_entry_array_push(file_entry_array, symlink_entry);
     t_render_context *context = render_context_create(parsed_arguments);
@@ -1304,7 +1366,8 @@ static void should_render_access_date_in_long_format_with_u(void)
 
     t_file_stats *stats = file_stats_get_without_following_symlinks("file");
     t_file_entry *entry = file_entry_create_from_stats("file", stats);
-    file_entry_set_advanced_metadata_from_stats(entry, stats, 1);
+    file_stats_load_long(stats, 1);
+    file_entry_apply_long_metadata(entry, stats, 1);
     t_file_entry_array *entries = file_entry_array_create();
     file_entry_array_push(entries, entry);
     t_render_context *context = render_context_create(parsed_arguments);

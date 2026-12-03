@@ -81,7 +81,7 @@ static int	print_hex_str(char *n_str, t_ft_printf_flags *flags, char sp, unsigne
 	}
 	wdt_wri = 0;
 	if ((!flags->zero && flags->width)
-		|| (flags->zero && flags->precision != -2 && flags->width))
+		|| (flags->zero && flags->precision != FT_PRECISION_UNSET && flags->width))
 		wdt_wri = print_width(flags->fd, calc_total_width(n_str, flags, 0), ' ');
 	if (wdt_wri == -1 || (flags->hashtag && print_hex_prefix(flags->fd, n, sp) == -1))
 		return (-1);

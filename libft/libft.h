@@ -12,6 +12,7 @@
 
 #ifndef LIBFT_H
 # define LIBFT_H
+# define FT_PRECISION_UNSET (-2)
 
 # ifndef BUFFER_SIZE
 #  define BUFFER_SIZE 50
@@ -21,7 +22,7 @@
 #  define EQUAL_STRINGS 0
 # endif
 
-typedef unsigned long size_t;
+# include <stddef.h>
 
 typedef struct s_list
 {
@@ -36,6 +37,9 @@ int		ft_isprint(int c);
 int		ft_clamp(int value, int min, int max);
 size_t	ft_is_str_empty(const char *s);
 int		ft_is_valid_path(const char *s);
+size_t	ft_count_digits(unsigned long number);
+size_t	ft_min(size_t a, size_t b);
+size_t	ft_max(size_t a, size_t b);
 size_t	ft_strlen(const char *s);
 void	*ft_memset(void *b, int c, size_t len);
 void	ft_bzero(void *s, size_t n);
@@ -115,6 +119,7 @@ int		print_raw_string(int fd, char *str);
 int		print_character(char c, t_ft_printf_flags *flags);
 int		print_number(long n, t_ft_printf_flags *flags);
 int		print_unsigned_number(unsigned long n, t_ft_printf_flags *flags);
+char	*ft_write_digits(char *end, unsigned long number);
 char	*ft_uitoa(unsigned long n);
 int		print_string(char *str, t_ft_printf_flags *flags);
 int		print_pointer(void *ptr, t_ft_printf_flags *flags);
@@ -125,7 +130,6 @@ void	transform_hex_toupper(char *str);
 int		print_width(int fd, int bytes, char byte_to_print);
 int		print_precised_number(char *num_str, t_ft_printf_flags *flags, unsigned long n);
 int		print_hex_prefix(int fd, unsigned int n, char specifier);
-int		check_for_signs_flags(long n, t_ft_printf_flags *flags);
 int		calc_total_width(char *num_str, t_ft_printf_flags *flags, int bytes_written);
 void	process_precision(char *str, t_ft_printf_flags *flags);
 int		print_precised_string(int fd, char *str, int precision);

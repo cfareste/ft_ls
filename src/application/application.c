@@ -1,4 +1,6 @@
 #include <stdlib.h>
+#include "parsed_arguments.h"
+#include "file_entry_array.h"
 #include "application.h"
 #include "path_builder.h"
 #include "renderer.h"
@@ -15,24 +17,26 @@ typedef struct s_application_context
 
 static void process_directory(t_application_context *context, const char *directory_path);
 
-static t_file_entry *create_file_operand_entry(const t_parsed_arguments *parsed_arguments, const char *file_operand, t_file_stats *file_stats)
+static t_file_entry *create_file_operand_entry(const t_parsed_arguments *parsed_arguments, const char *file_operand, const t_file_stats *file_stats)
 {
     t_file_entry *entry = file_entry_create_from_stats(file_operand, file_stats);
 
     if (parsed_arguments_get_format(parsed_arguments) == FORMAT_LONG)
-        file_entry_set_advanced_metadata_from_stats(entry, file_stats, parsed_arguments_should_print_owner(parsed_arguments));
+        file_entry_apply_long_metadata(entry, file_stats, parsed_arguments_should_print_owner(parsed_arguments));
+
     return entry;
 }
 
 static t_file_entry_array *create_non_directory_entry_array(const t_parsed_arguments *parsed_arguments)
 {
-    const char * const *file_operands = parsed_arguments_get_non_directory_file_operands(parsed_arguments);
-    t_file_stats * const *file_stats = parsed_arguments_get_non_directory_file_operands_stats(parsed_arguments);
+    const t_file_operands *operands = parsed_arguments_operands(parsed_arguments);
+    const size_t count = file_operands_count(operands, OPERANDS_FILES);
     t_file_entry_array *entries = file_entry_array_create();
 
-    for (unsigned int i = 0; file_operands[i] != NULL; i++)
+    for (size_t i = 0; i < count; i++)
     {
-        t_file_entry *entry = create_file_operand_entry(parsed_arguments, file_operands[i], file_stats[i]);
+        const t_operand item = file_operands_at(operands, OPERANDS_FILES, i);
+        t_file_entry *entry = create_file_operand_entry(parsed_arguments, item.name, item.stats);
         file_entry_array_push(entries, entry);
     }
 
@@ -41,18 +45,18 @@ static t_file_entry_array *create_non_directory_entry_array(const t_parsed_argum
 
 static void include_directory_operand_widths(const t_parsed_arguments *parsed_arguments, t_file_entry_array *entries)
 {
-    if (parsed_arguments_get_format(parsed_arguments) != FORMAT_LONG
-        || !parsed_arguments_has_mixed_types_file_operands(parsed_arguments))
+    if (parsed_arguments_get_format(parsed_arguments) != FORMAT_LONG || !parsed_arguments_has_mixed_types_file_operands(parsed_arguments))
         return;
 
-    int count;
-    t_file_stats * const *stats = parsed_arguments_get_file_operands_stats(parsed_arguments, &count);
+    const t_file_operands *operands = parsed_arguments_operands(parsed_arguments);
+    const size_t count = file_operands_count(operands, OPERANDS_DIRECTORIES);
     const int show_author = parsed_arguments_should_print_owner(parsed_arguments);
 
-    for (int i = 0; i < count; i++)
+    for (size_t i = 0; i < count; i++)
     {
-        if (file_stats_get_file_type(stats[i]) == FILE_TYPE_DIRECTORY)
-            file_entry_array_update_widths_from_stats(entries, stats[i], show_author);
+        const t_file_stats *operand_stats = file_operands_at(operands, OPERANDS_DIRECTORIES, i).stats;
+
+        file_entry_array_update_widths_from_stats(entries, operand_stats, show_author);
     }
 }
 
@@ -94,15 +98,6 @@ static t_file_entry_array *scan_directory(t_application_context *context, const 
     return entries;
 }
 
-static int can_entry_be_recursed(const t_file_entry *entry)
-{
-    if (file_entry_get_file_type(entry) != FILE_TYPE_DIRECTORY)
-        return 0;
-
-    const char *name = file_entry_get_name(entry);
-    return !ft_are_string_equals(name, ".") && !ft_are_string_equals(name, "..");
-}
-
 static void process_subdirectories(t_application_context *context, const char *directory_path, const t_file_entry_array *file_entry_array)
 {
     const size_t directory_length = ft_strlen(directory_path);
@@ -110,7 +105,7 @@ static void process_subdirectories(t_application_context *context, const char *d
     for (unsigned int i = 0; i < entry_count; i++)
     {
         const t_file_entry *entry = file_entry_array_get_at(file_entry_array, i);
-        if (!can_entry_be_recursed(entry))
+        if (!file_entry_can_be_recursed(entry))
             continue;
 
         char *child_directory_path = build_full_path_with_lengths(directory_path, directory_length,
@@ -124,7 +119,7 @@ static void process_directory(t_application_context *context, const char *direct
 {
     t_file_entry_array *entries = scan_directory(context, directory_path);
 
-    file_entry_array_sort(context->parsed_arguments, entries);
+    file_entry_array_sort(entries, parsed_arguments_sort_policy(context->parsed_arguments));
     render_directory(context->render_context, directory_path, entries);
 
     if (parsed_arguments_should_recurse(context->parsed_arguments))
@@ -135,11 +130,12 @@ static void process_directory(t_application_context *context, const char *direct
 
 static void process_directory_file_operands(t_application_context *context)
 {
-    const char * const *directory_file_operands = parsed_arguments_get_directory_file_operands(context->parsed_arguments);
+    const t_file_operands *operands = parsed_arguments_operands(context->parsed_arguments);
+    const size_t count = file_operands_count(operands, OPERANDS_DIRECTORIES);
 
-    for (unsigned int i = 0; directory_file_operands[i] != NULL; i++)
+    for (size_t i = 0; i < count; i++)
     {
-        process_directory(context, directory_file_operands[i]);
+        process_directory(context, file_operands_at(operands, OPERANDS_DIRECTORIES, i).name);
     }
 }
 

@@ -69,13 +69,15 @@ static void should_use_the_last_explicit_format_and_preserve_owner_preference(vo
     CU_ASSERT_FALSE(long_result.options.dereference_symlinks);
 }
 
+#define TIME_SORT_CASE_COUNT 12
+
 static void should_resolve_explicit_and_implicit_time_sorting(void)
 {
     const struct {
         const char *flags;
         t_sort_type sort_type;
         t_time_type time_type;
-    } cases[] = {
+    } cases[TIME_SORT_CASE_COUNT] = {
         { "-u", SORT_TIME, TIME_ATIME },
         { "-ut", SORT_TIME, TIME_ATIME },
         { "-lu", SORT_NAME, TIME_ATIME },
@@ -90,7 +92,7 @@ static void should_resolve_explicit_and_implicit_time_sorting(void)
         { "-fut", SORT_TIME, TIME_ATIME }
     };
 
-    for (unsigned int i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+    for (unsigned int i = 0; i < TIME_SORT_CASE_COUNT; i++)
     {
         const char *arguments[] = { cases[i].flags, NULL };
         const t_parsed_options result = options_parse(arguments);

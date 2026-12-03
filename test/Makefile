@@ -21,6 +21,7 @@ CCFLAGS += -g -Wall -Wextra -Werror -Wpedantic -fsanitize=address \
 		   -Dstat=stat_mock -Dlstat=lstat_mock \
 		   -Dlgetxattr=lgetxattr_mock \
 		   -Dreadlink=readlink_mock \
+		   -Dtime=time_mock -Dctime=ctime_mock \
 		   -Disatty=isatty_mock \
 		   -Dioctl=ioctl_mock \
 		   -Dgetpwuid=getpwuid_mock -Dgetgrgid=getgrgid_mock \
@@ -93,8 +94,10 @@ ROOT_SRCS = application.c \
 			terminal.c \
 			directory.c \
 			date.c \
+			identity_cache.c \
 			file_stats.c \
 			file_entry.c \
+			file_entry_array.c \
 			scanner.c \
 			renderer.c \
 			render_colors.c \
@@ -130,6 +133,7 @@ SRCS = main.c \
 		application_suite.c \
 		error_reporter_suite.c \
 		result_suite.c \
+		call_trace.c \
 		$(ROOT_SRCS)
 
 OBJS = $(SRCS:%.c=$(BIN_DIR)%.o)

@@ -1,4 +1,53 @@
 TODO:
+7. Orden en ficheros: includes - defines - structs - funciones
+8. Orden de funciones: static - no static
+9. Reordenar y limpiar includes
+10. No usar structs / enums / etc. definidos dentro de una función; definirlos arriba del fichero
+11. Cohesión en la inicialización de los structs (algunos en una línea, otros en varias...)
+12. Los structs inicializados grandes en mitad del código quedan feos
+13. En los sizeof, sobre todo de los calloc, usar el typedef, no una variable
+14. Añadir const donde falten
+15. Magic numbers y magic strings -> defines
+16. Ternarios en las null protections
+17. Usar get y set para el naming de getters y setters
+18. Naming no acoplado a la implementación (p. ej., caché: no nombrar a un getter público como identity_cache_author, debe ser ajeno a la implementación de la caché)
+19. Añadir tests faltantes a lo que haya sin tests
+20. Añadir ft_max y ft_min y usarlos
+21. Usar clamps?
+22. Wrappear con funciones y mejorar naming donde se hagan cálculos matemáticos (sobre todo para las columnas)
+23. Meter función wrapper para has_permission (permissions & permission)
+24. Naming de options es lioso (listing_options, parsed_options, option...?)
+25. long metadata -> optional metadata
+26. load -> retrieve metadata
+27. Cambiar condición de validez de un file_entry de type unknown a is_valid
+28. Meter en cada función que toque la condición anterior (por ejemplo, en print_date meter la elección del date)
+29. Limpiar identity caché y stdout buffer en application y no en ft_ls.c
+30. Tiene sentido que listing_policy tenga sort_policy en vez de ir por separado?
+31. Usar void en el sorter en vez de en file_operands
+32. Mirar si la condición de file_entry_apply_long_metadata (retrieve_author) está en varios sitios y dejarla solo en file_stats
+33. Se puede usar la caché sin calloc?
+34. owner se puede unificar con load_metadata_long
+35. get_default_options que devuelva t_options, no parsed
+36. explicit_time o sort_option?
+37. Realmente hace falta un error_context en el fail de parsed_args?
+38. Unificar apply_format_or_sort a parse_short_option
+39. En parsed_arguments, extraer función para manejar opción inválida
+40. Reordenar funciones de file_operands para que estén más cohesionadas por "temática"
+41. Renombrar original -> otra cosa en file_operands
+42. Unificar file_entry_create_from_stats y file_entry_apply_basic_metadata
+43. Unificar file_entry_set_path y file_entry_take_path
+44. Clarificar file_entry_set_name
+45. Clarificar implicit_directory y por qué load_long_data devuelve METADATA_FAILED y qué hace con el failed_path
+46. Abrir stream antes de calcular cosas en scanner para performance
+47. Mejorar (separar en funciones) estilo de append_entry y load_entry_stats
+48. Mejorar estilo de build_full_path_with_lengths en scanner
+49. Clarificar (hacer más legible y explícito) la lógica de cuándo se cogen las stats de un link y cuándo se imprime. La lógica de render_colors en general
+50. Optimizar operaciones de multi_column
+51. Separar measure de inicializar column_info en multi_column
+52. Posible unificación de print_name y print_name_with_target
+53. get_extension_color: mejorar condición del if
+54. Renombrar padded_text
+55. Limpiar update_array_metadata
 
 
 TODO Para mejorar siguientes proyectos:

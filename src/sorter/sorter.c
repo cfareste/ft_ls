@@ -1,10 +1,15 @@
 #include <stdlib.h>
 #include "sorter.h"
-#include "parsed_arguments.h"
 #include "libft.h"
 
-static void merge_ranges(void **array, void **buffer, const size_t count, const size_t middle,
-    const t_comparator_fn compare_fn, const int reverse_order)
+typedef struct s_merge
+{
+    void **buffer;
+    t_comparator_fn compare;
+    int reverse;
+} t_merge;
+
+static void merge_ranges(void **array, const size_t count, const size_t middle, const t_merge *merge)
 {
     size_t left = 0;
     size_t right = middle;
@@ -12,52 +17,54 @@ static void merge_ranges(void **array, void **buffer, const size_t count, const 
 
     while (left < middle && right < count)
     {
-        int comparison = compare_fn(array[left], array[right]);
+        const int comparison = merge->compare(array[left], array[right]);
 
-        if (reverse_order)
-            comparison = -comparison;
-
-        if (comparison <= 0)
-            buffer[output++] = array[left++];
+        if (merge->reverse ? comparison >= 0 : comparison <= 0)
+            merge->buffer[output++] = array[left++];
         else
-            buffer[output++] = array[right++];
+            merge->buffer[output++] = array[right++];
     }
 
     while (left < middle)
-        buffer[output++] = array[left++];
+        merge->buffer[output++] = array[left++];
     while (right < count)
-        buffer[output++] = array[right++];
+        merge->buffer[output++] = array[right++];
 
-    ft_memcpy(array, buffer, count * sizeof(*array));
+    ft_memcpy(array, merge->buffer, count * sizeof(*array));
 }
 
-static void merge_sort(void **array, void **buffer, const size_t count,
-    const t_comparator_fn compare_fn, const int reverse_order)
+static void merge_sort(void **array, const size_t count, const t_merge *merge)
 {
     if (count < 2)
         return;
 
     const size_t middle = count / 2;
-    merge_sort(array, buffer, middle, compare_fn, reverse_order);
-    merge_sort(array + middle, buffer, count - middle, compare_fn, reverse_order);
-    merge_ranges(array, buffer, count, middle, compare_fn, reverse_order);
+    merge_sort(array, middle, merge);
+    merge_sort(array + middle, count - middle, merge);
+    merge_ranges(array, count, middle, merge);
 }
 
-void sort_pointer_array(const t_parsed_arguments *parsed_arguments, void **array, const t_comparator_fn compare_fn)
+int compare_dated_names(const t_date first, const t_date second, const char *first_name, const char *second_name)
 {
-    if (array == NULL || *array == NULL || compare_fn == NULL)
+    const int order = date_compare_newest_first(first, second);
+
+    return order == 0 ? ft_strcmp(first_name, second_name) : order;
+}
+
+t_comparator_fn sort_comparator(const t_sort_policy policy, const t_comparator_fn name, const t_comparator_fn modified, const t_comparator_fn accessed)
+{
+    if (policy.type != SORT_TIME)
+        return name;
+
+    return policy.time_type == TIME_ATIME ? accessed : modified;
+}
+
+void sort_pointer_array(void **array, const size_t count, const t_sort_policy policy, const t_comparator_fn compare)
+{
+    if (array == NULL || count < 2 || compare == NULL || policy.type == SORT_NONE)
         return;
 
-    if (parsed_arguments_get_sort_type(parsed_arguments) == SORT_NONE)
-        return;
-
-    size_t count = 0;
-    while (array[count] != NULL)
-        count++;
-    if (count < 2)
-        return;
-
-    void **buffer = ft_safe_calloc(count, sizeof(*buffer));
-    merge_sort(array, buffer, count, compare_fn, parsed_arguments_should_reverse_sort(parsed_arguments));
-    free(buffer);
+    const t_merge merge = { ft_safe_calloc(count, sizeof(*array)), compare, policy.reverse };
+    merge_sort(array, count, &merge);
+    free(merge.buffer);
 }

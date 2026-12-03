@@ -6,6 +6,7 @@
 
 ssize_t readlink_mock(const char *symlink_path, char *target_buff, size_t buff_len)
 {
+    trace_call("readlink", symlink_path);
     if (symlink_path == NULL || target_buff == NULL)
     {
         errno = EFAULT;

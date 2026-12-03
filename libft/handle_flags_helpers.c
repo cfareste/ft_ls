@@ -72,5 +72,5 @@ void	reset_flags(t_ft_printf_flags *flags)
 	flags->hashtag = 0;
 	flags->zero = 0;
 	flags->width = 0;
-	flags->precision = -2;
+	flags->precision = FT_PRECISION_UNSET;
 }

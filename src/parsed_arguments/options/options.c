@@ -1,41 +1,61 @@
 #include <stddef.h>
 #include "options.h"
 #include "libft.h"
+#include "terminal.h"
 
 #define COLOR_OPTION "--color"
+
+typedef struct s_options
+{
+    t_parsed_options parsed;
+    t_sort_type sort_option;
+} t_options;
 
 int options_is_option_argument(const char *argument)
 {
     return argument != NULL && argument[0] == '-' && argument[1] != '\0';
 }
 
-static int parse_short_option(t_options *options, t_sort_type *sort_option, const char flag)
+static int apply_format_or_sort(t_options *options, char flag)
 {
+    t_listing_policy *policy = &options->parsed.options;
+
     switch (flag)
     {
-        case 'C': options->format = FORMAT_COLUMNS; break;
-        case 'l': options->format = FORMAT_LONG; break;
+        case 'C': policy->format = FORMAT_COLUMNS; break;
+        case 'l': policy->format = FORMAT_LONG; break;
         case 'g':
-            options->format = FORMAT_LONG;
-            options->print_owner = 0;
+            policy->format = FORMAT_LONG;
+            policy->print_owner = 0;
             break;
-        case 't': *sort_option = SORT_TIME; break;
-        case 'U': *sort_option = SORT_NONE; break;
+        case 't': options->sort_option = SORT_TIME; break;
+        case 'U': options->sort_option = SORT_NONE; break;
         case 'f':
-            *sort_option = SORT_NONE;
-            options->filter_hidden_files = 0;
+            options->sort_option = SORT_NONE;
+            policy->filter_hidden_files = 0;
             break;
-        case 'u': options->time_type = TIME_ATIME; break;
-        case 'r': options->sort_reverse = 1; break;
-        case 'a': options->filter_hidden_files = 0; break;
-        case 'd': options->immediate_dirs = 1; break;
-        case 'R': options->recursion = 1; break;
         default: return 0;
     }
     return 1;
 }
 
-static void resolve_options(t_options *options, const t_sort_type sort_option)
+static int parse_short_option(t_options *options, char flag)
+{
+    t_listing_policy *policy = &options->parsed.options;
+
+    switch (flag)
+    {
+        case 'u': policy->time_type = TIME_ATIME; break;
+        case 'r': policy->sort_reverse = 1; break;
+        case 'a': policy->filter_hidden_files = 0; break;
+        case 'd': policy->immediate_dirs = 1; break;
+        case 'R': policy->recursion = 1; break;
+        default: return apply_format_or_sort(options, flag);
+    }
+    return 1;
+}
+
+static void resolve_options(t_listing_policy *options, const t_sort_type sort_option)
 {
     if (sort_option != SORT_NOT_SET)
         options->sort_type = sort_option;
@@ -50,7 +70,7 @@ static void resolve_options(t_options *options, const t_sort_type sort_option)
 
 static t_parsed_options get_default_options(void)
 {
-    t_parsed_options parsed_options = {
+    const t_parsed_options parsed_options = {
         .options = {
             .format = FORMAT_SINGLE_COLUMN,
             .sort_type = SORT_NAME,
@@ -66,33 +86,42 @@ static t_parsed_options get_default_options(void)
     return parsed_options;
 }
 
+static void parse_terminal_options(t_options *options)
+{
+    options->parsed.stdout_is_terminal = options->parsed.options.format != FORMAT_LONG && terminal_stdout_is_terminal();
+
+    if (options->parsed.stdout_is_terminal)
+        options->parsed.options.format = FORMAT_COLUMNS;
+}
+
 t_parsed_options options_parse(const char **arguments)
 {
-    t_parsed_options parsed_options = get_default_options();
-    t_sort_type sort_option = SORT_NOT_SET;
+    t_options options = { .parsed = get_default_options(), .sort_option = SORT_NOT_SET };
 
     for (int i = 0; arguments != NULL && arguments[i] != NULL; i++)
     {
         if (!options_is_option_argument(arguments[i]))
             continue;
 
-        parsed_options.options_amount++;
+        options.parsed.options_amount++;
         if (ft_are_string_equals(arguments[i], COLOR_OPTION))
         {
-            parsed_options.options.color_files = 1;
+            options.parsed.options.color_files = 1;
             continue;
         }
 
         for (int j = 1; arguments[i][j] != '\0'; j++)
         {
-            if (!parse_short_option(&parsed_options.options, &sort_option, arguments[i][j]))
-            {
-                parsed_options.invalid_option = arguments[i][j];
-                return parsed_options;
-            }
+            if (parse_short_option(&options, arguments[i][j]))
+                continue;
+
+            options.parsed.invalid_option = arguments[i][j];
+            return options.parsed;
         }
     }
-    resolve_options(&parsed_options.options, sort_option);
 
-    return parsed_options;
+    resolve_options(&options.parsed.options, options.sort_option);
+    parse_terminal_options(&options);
+
+    return options.parsed;
 }

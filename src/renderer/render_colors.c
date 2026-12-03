@@ -1,3 +1,5 @@
+#include "parsed_arguments.h"
+#include "file_entry.h"
 #include "render_colors.h"
 #include "libft.h"
 
@@ -20,10 +22,9 @@
 #define COLOR_TEMPORARY "\033[00;90m"
 #define COLOR_RESET "\033[0m"
 
-static int has_permission(const t_permissions permissions, const t_permissions permission)
-{
-    return (permissions & permission) != 0;
-}
+#define EXTENSION_COLOR_COUNT 21
+#define FILE_TYPE_COLOR_COUNT (FILE_TYPE_SOCKET + 1)
+#define EXTENSION_COLOR(suffix, color) { suffix, sizeof(suffix) - 1, color }
 
 typedef struct s_extension_color
 {
@@ -32,11 +33,14 @@ typedef struct s_extension_color
     const char *color;
 } t_extension_color;
 
-#define EXTENSION_COLOR(suffix, color) { suffix, sizeof(suffix) - 1, color }
+static int has_permission(const t_permissions permissions, const t_permissions permission)
+{
+    return (permissions & permission) != 0;
+}
 
 static const char *get_extension_color(const char *name, const size_t name_length)
 {
-    static const t_extension_color extensions[] = {
+    static const t_extension_color extensions[EXTENSION_COLOR_COUNT] = {
         EXTENSION_COLOR(".zip", COLOR_ARCHIVE),
         EXTENSION_COLOR(".tar", COLOR_ARCHIVE),
         EXTENSION_COLOR(".gz", COLOR_ARCHIVE),
@@ -60,20 +64,19 @@ static const char *get_extension_color(const char *name, const size_t name_lengt
         EXTENSION_COLOR("~", COLOR_TEMPORARY)
     };
 
-    for (size_t i = 0; i < sizeof(extensions) / sizeof(extensions[0]); i++)
+    for (size_t i = 0; i < EXTENSION_COLOR_COUNT; i++)
     {
         const t_extension_color *extension = &extensions[i];
+
         if (name_length >= extension->length
             && ft_memcmp(name + name_length - extension->length, extension->suffix, extension->length) == 0)
             return extension->color;
     }
+
     return COLOR_NORMAL;
 }
 
-static const char *get_regular_file_color(
-    const char *name,
-    const size_t name_length,
-    const t_permissions permissions)
+static const char *get_regular_file_color(const char *name, const size_t name_length, const t_permissions permissions)
 {
     if (has_permission(permissions, PERM_SETUID))
         return COLOR_SETUID;
@@ -86,41 +89,38 @@ static const char *get_regular_file_color(
     return get_extension_color(name, name_length);
 }
 
-static const char *get_file_color(
-    const char *name,
-    const size_t name_length,
-    const t_file_type file_type,
-    const t_permissions permissions)
+static const char *directory_color(const t_permissions permissions)
 {
-    switch (file_type)
-    {
-        case FILE_TYPE_DIRECTORY:
-            if (has_permission(permissions, PERM_STICKY)
-                && has_permission(permissions, PERM_OTHER_WRITE))
-                return COLOR_STICKY_OTHER_WRITABLE;
-            if (has_permission(permissions, PERM_OTHER_WRITE))
-                return COLOR_OTHER_WRITABLE;
-            if (has_permission(permissions, PERM_STICKY))
-                return COLOR_STICKY;
-            return COLOR_DIRECTORY;
-        case FILE_TYPE_REGULAR:
-            return get_regular_file_color(name, name_length, permissions);
-        case FILE_TYPE_CHARDEVICE: return COLOR_DEVICE;
-        case FILE_TYPE_BLOCKDEVICE: return COLOR_DEVICE;
-        case FILE_TYPE_FIFO: return COLOR_FIFO;
-        case FILE_TYPE_SYMLINK: return COLOR_SYMLINK;
-        case FILE_TYPE_SOCKET: return COLOR_SOCKET;
-        default: return COLOR_NORMAL;
-    }
+    const int sticky = has_permission(permissions, PERM_STICKY);
+
+    if (has_permission(permissions, PERM_OTHER_WRITE))
+        return sticky ? COLOR_STICKY_OTHER_WRITABLE : COLOR_OTHER_WRITABLE;
+
+    return sticky ? COLOR_STICKY : COLOR_DIRECTORY;
+}
+
+static const char *get_file_color(const char *name, const size_t length, const t_file_type type, const t_permissions permissions)
+{
+    static const char *const colors[FILE_TYPE_COLOR_COUNT] = {
+        [FILE_TYPE_NONE] = COLOR_NORMAL, [FILE_TYPE_UNKNOWN] = COLOR_NORMAL,
+        [FILE_TYPE_CHARDEVICE] = COLOR_DEVICE, [FILE_TYPE_BLOCKDEVICE] = COLOR_DEVICE,
+        [FILE_TYPE_FIFO] = COLOR_FIFO, [FILE_TYPE_SYMLINK] = COLOR_SYMLINK,
+        [FILE_TYPE_SOCKET] = COLOR_SOCKET
+    };
+
+    if (type == FILE_TYPE_DIRECTORY)
+        return directory_color(permissions);
+    if (type == FILE_TYPE_REGULAR)
+        return get_regular_file_color(name, length, permissions);
+    if ((unsigned)type >= FILE_TYPE_COLOR_COUNT)
+        return COLOR_NORMAL;
+
+    return colors[type];
 }
 
 static const char *get_stats_color(const char *name, const t_file_stats *stats)
 {
-    return get_file_color(
-        name,
-        ft_strlen(name),
-        file_stats_get_file_type(stats),
-        file_stats_get_permissions(stats));
+    return get_file_color(name, ft_strlen(name), file_stats_get_file_type(stats), file_stats_get_permissions(stats));
 }
 
 static void print_colored_text(const char *text, const char *color)
@@ -130,6 +130,7 @@ static void print_colored_text(const char *text, const char *color)
         ft_printf("%s", text);
         return;
     }
+
     ft_printf("%s%s%s", color, text, COLOR_RESET);
 }
 

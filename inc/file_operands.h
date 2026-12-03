@@ -1,9 +1,27 @@
 #pragma once
 
 #include "file_stats.h"
+#include "options.h"
 
-char **file_operands_get(int num_of_file_operands, const char **arguments);
-t_file_stats **file_operands_get_stats(int num_of_file_operands, char **file_operands, int follow_symlinks);
-char **file_operands_get_accessible(char **file_operands, t_file_stats **file_operands_stats, t_file_stats ***matching_stats);
-char **file_operands_get_non_directory(char **file_operands, t_file_stats **file_operands_stats, int has_implicit_default_operand, t_file_stats ***matching_stats);
-char **file_operands_get_directory(char **file_operands, t_file_stats **file_operands_stats, int has_implicit_default_operand, t_file_stats ***matching_stats);
+typedef struct s_file_operands t_file_operands;
+
+typedef enum e_operand_group
+{
+    OPERANDS_ORIGINAL,
+    OPERANDS_FILES,
+    OPERANDS_DIRECTORIES
+} t_operand_group;
+
+typedef struct s_operand
+{
+    const char *name;
+    t_file_stats *stats;
+} t_operand;
+
+t_file_operands *file_operands_parse(const char **arguments, int num_of_operands, t_listing_policy policy);
+size_t file_operands_count(const t_file_operands *operands, t_operand_group group);
+t_operand file_operands_at(const t_file_operands *operands, t_operand_group group, size_t index);
+int file_operands_contains(const t_file_operands *operands, const char *path);
+int file_operands_failed(const t_file_operands *operands);
+const char *file_operands_failed_path(const t_file_operands *operands);
+void file_operands_destroy(t_file_operands **operands_ptr);

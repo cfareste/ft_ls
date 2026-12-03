@@ -6,6 +6,7 @@ static unsigned short configured_column_count;
 
 int ioctl_mock(int fd, unsigned long request, ...)
 {
+    trace_call("ioctl", NULL);
     (void)fd;
     if (request != TIOCGWINSZ)
     {

@@ -1,12 +1,15 @@
-#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include "path_builder.h"
 #include "libft.h"
 
 #define CURRENT_DIRECTORY "."
 
-char *build_full_path_with_lengths(const char *directory_path, const size_t directory_length,
-    const char *child_path, const size_t child_length)
+char *build_full_path_with_lengths(const char *directory_path, const size_t directory_length, const char *child_path, const size_t child_length)
 {
+    if (directory_path == NULL || directory_length == 0 || child_path == NULL)
+        return NULL;
+
     const size_t needs_slash = directory_path[directory_length - 1] != '/';
     const size_t child_offset = directory_length + needs_slash;
     char *path = ft_safe_calloc(child_offset + child_length + 1, sizeof(char));
@@ -15,6 +18,7 @@ char *build_full_path_with_lengths(const char *directory_path, const size_t dire
     if (needs_slash)
         path[directory_length] = '/';
     ft_memcpy(path + child_offset, child_path, child_length);
+
     return path;
 }
 

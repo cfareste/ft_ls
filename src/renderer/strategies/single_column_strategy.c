@@ -1,3 +1,5 @@
+#include "parsed_arguments.h"
+#include "file_entry_array.h"
 #include "render_strategies.h"
 #include "render_colors.h"
 #include "libft.h"

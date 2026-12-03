@@ -5,6 +5,7 @@ static int configured_result;
 
 int isatty_mock(int fd)
 {
+    trace_call("isatty", NULL);
     if (fd != configured_fd)
         return 0;
     return configured_result;

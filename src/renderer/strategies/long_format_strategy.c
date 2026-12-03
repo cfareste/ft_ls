@@ -1,3 +1,5 @@
+#include "parsed_arguments.h"
+#include "file_entry_array.h"
 #include "render_strategies.h"
 #include "render_colors.h"
 #include "libft.h"
@@ -24,6 +26,14 @@ typedef struct s_column_widths
     size_t size;
     size_t date;
 } t_column_widths;
+
+typedef struct s_long_listing
+{
+    const t_parsed_arguments *arguments;
+    t_column_widths widths;
+    int has_acl;
+    t_time_type time_type;
+} t_long_listing;
 
 static const t_permission_column PERMISSION_COLUMNS[PERMISSION_COLUMN_COUNT] = {
     { PERM_OWNER_READ, PERM_NONE, 'r', 0, 0 },
@@ -79,19 +89,6 @@ static const char *get_month_abbreviation(const int month)
     return months[month - 1];
 }
 
-static size_t get_unsigned_number_width(unsigned long number)
-{
-    size_t width = 1;
-
-    while (number >= 10)
-    {
-        number /= 10;
-        width++;
-    }
-    return width;
-}
-
-
 static void print_alignment_padding(const size_t column_width, const size_t value_width)
 {
     if (column_width > value_width)
@@ -100,22 +97,19 @@ static void print_alignment_padding(const size_t column_width, const size_t valu
 
 static t_column_widths get_column_widths(const t_file_entry_array *entries, const int show_author)
 {
-    size_t size_width = file_entry_array_get_biggest_size(entries);
-    const size_t device_digits = file_entry_array_get_biggest_device_width(entries);
-    if (device_digits != 0 && device_digits + 2 > size_width)
-        size_width = device_digits + 2;
+    const t_listing_widths measured = file_entry_array_widths(entries);
 
-    size_t author_width = 0;
-    if (show_author)
-        author_width = file_entry_array_get_biggest_author_width(entries);
+    size_t size_width = measured.size;
+    if (measured.device && measured.device + 2 > size_width)
+        size_width = measured.device + 2;
 
     return (t_column_widths){
-        .link_count = file_entry_array_get_biggest_link_count(entries),
-        .author = author_width,
+        .link_count = measured.links,
+        .author = show_author ? measured.author : 0,
         .show_author = show_author,
-        .group = file_entry_array_get_biggest_group_width(entries),
+        .group = measured.group,
         .size = size_width,
-        .date = file_entry_array_get_biggest_date_width(entries)
+        .date = measured.date
     };
 }
 
@@ -135,11 +129,11 @@ static void print_mode_string(const t_file_entry *entry, const int has_acl)
 {
     const t_permissions permissions = file_entry_get_permissions(entry);
     char mode[MODE_BUFFER_SIZE];
+    size_t mode_length = PERMISSION_COLUMN_COUNT + 1;
 
     mode[0] = get_file_type_character(file_entry_get_file_type(entry));
     for (size_t i = 0; i < PERMISSION_COLUMN_COUNT; i++)
         mode[i + 1] = get_permission_character(permissions, PERMISSION_COLUMNS[i]);
-    size_t mode_length = PERMISSION_COLUMN_COUNT + 1;
     if (has_acl)
         mode[mode_length++] = get_acl_character(file_entry_get_acl_type(entry));
     mode[mode_length] = '\0';
@@ -149,7 +143,7 @@ static void print_mode_string(const t_file_entry *entry, const int has_acl)
 static void print_link_count(const t_file_entry *entry, const t_column_widths widths)
 {
     const unsigned long link_count = file_entry_get_link_count(entry);
-    const size_t value_width = get_unsigned_number_width(link_count);
+    const size_t value_width = ft_count_digits(link_count);
 
     print_alignment_padding(widths.link_count, value_width);
     ft_printf("%lu ", link_count);
@@ -171,8 +165,7 @@ static void print_size(const t_file_entry *entry, const t_column_widths widths)
     if (file_type == FILE_TYPE_CHARDEVICE || file_type == FILE_TYPE_BLOCKDEVICE)
     {
         const t_device device = file_entry_get_device(entry);
-        const size_t device_width = get_unsigned_number_width(device.major)
-            + get_unsigned_number_width(device.minor) + 2;
+        const size_t device_width = ft_count_digits(device.major) + ft_count_digits(device.minor) + 2;
 
         print_alignment_padding(widths.size, device_width);
         ft_printf("%u, %u ", device.major, device.minor);
@@ -180,7 +173,7 @@ static void print_size(const t_file_entry *entry, const t_column_widths widths)
     }
 
     const long size = file_entry_get_size(entry);
-    const size_t size_width = get_unsigned_number_width((unsigned long)size);
+    const size_t size_width = ft_count_digits((unsigned long)size);
 
     print_alignment_padding(widths.size, size_width);
     ft_printf("%ld ", size);
@@ -225,26 +218,26 @@ static void print_failed_entry(const t_file_entry *entry, const t_column_widths 
     ft_printf(" %s\n", file_entry_get_name(entry));
 }
 
-static void print_entry(const t_parsed_arguments *parsed_arguments, const t_file_entry *entry,
-    const t_column_widths widths, const int has_acl, const t_time_type time_type)
+static void print_entry(const t_long_listing *listing, const t_file_entry *entry)
 {
+    const t_column_widths widths = listing->widths;
     if (file_entry_get_file_type(entry) == FILE_TYPE_UNKNOWN)
     {
-        print_failed_entry(entry, widths, has_acl);
+        print_failed_entry(entry, widths, listing->has_acl);
         return;
     }
 
-    print_mode_string(entry, has_acl);
+    print_mode_string(entry, listing->has_acl);
     print_link_count(entry, widths);
     if (widths.show_author)
         print_padded_text(file_entry_get_author(entry), widths.author);
     print_padded_text(file_entry_get_group(entry), widths.group);
     print_size(entry, widths);
-    const t_date date = time_type == TIME_ATIME
+    const t_date date = listing->time_type == TIME_ATIME
         ? file_entry_get_access_date(entry)
         : file_entry_get_modification_date(entry);
     print_date(date.timestamp);
-    render_colors_print_name_with_target(parsed_arguments, entry);
+    render_colors_print_name_with_target(listing->arguments, entry);
     ft_printf("\n");
 }
 
@@ -260,10 +253,13 @@ void long_format_strategy(const t_parsed_arguments *parsed_arguments, const t_fi
 {
     const unsigned int count = file_entry_array_get_length(file_entry_array);
     const int show_author = parsed_arguments_should_print_owner(parsed_arguments);
-    const t_time_type time_type = parsed_arguments_get_time_type(parsed_arguments);
-    const t_column_widths widths = get_column_widths(file_entry_array, show_author);
-    const int has_acl = file_entry_array_has_acl(file_entry_array);
+    const t_long_listing listing = {
+        .arguments = parsed_arguments,
+        .widths = get_column_widths(file_entry_array, show_author),
+        .has_acl = file_entry_array_has_acl(file_entry_array),
+        .time_type = parsed_arguments_get_time_type(parsed_arguments)
+    };
 
     for (unsigned int i = 0; i < count; i++)
-        print_entry(parsed_arguments, file_entry_array_get_at(file_entry_array, i), widths, has_acl, time_type);
+        print_entry(&listing, file_entry_array_get_at(file_entry_array, i));
 }

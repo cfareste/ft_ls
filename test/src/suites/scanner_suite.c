@@ -4,7 +4,7 @@
 #include "CUnit/Basic.h"
 #include "mocks.h"
 #include "scanner.h"
-#include "file_entry.h"
+#include "file_entry_array.h"
 #include "parsed_arguments.h"
 
 #define SUITE_NAME "scanner"

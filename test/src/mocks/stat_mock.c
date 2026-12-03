@@ -36,6 +36,7 @@ static int copy_entry_stats(const t_vfs_mock_entry *entry, struct stat *statbuf)
 
 int stat_mock(const char *restrict pathname, struct stat *restrict statbuf)
 {
+    trace_call("stat", pathname);
     const t_vfs_mock_entry *entry = find_vfs_entry(pathname);
 
     if (entry == NULL)
@@ -65,6 +66,7 @@ int stat_mock(const char *restrict pathname, struct stat *restrict statbuf)
 
 int lstat_mock(const char *restrict pathname, struct stat *restrict statbuf)
 {
+    trace_call("lstat", pathname);
     const t_vfs_mock_entry *entry = find_vfs_entry(pathname);
 
     if (entry == NULL)

@@ -1,142 +1,203 @@
+#include <stdlib.h>
 #include "file_operands.h"
+#include "sorter.h"
 #include "libft.h"
-#include "options.h"
 
-#define DEFAULT_NUM_OF_OPERANDS 1
-#define DEFAULT_FILE_OPERAND "."
+#define DEFAULT_OPERAND "."
 
-typedef enum e_file_operand_category
+struct s_file_operands
 {
-    FILE_OPERAND_DIRECTORY,
-    FILE_OPERAND_NON_DIRECTORY,
-    FILE_OPERAND_ACCESSIBLE
-} t_file_operand_category;
+    t_operand *original;
+    size_t count;
+    void **files;
+    void **directories;
+    size_t file_count;
+    size_t directory_count;
+    int failed;
+    const char *failed_path;
+};
 
-static char **get_default_file_operands(void)
+static int compare_file_operand_entries_by_name(const void *first_item, const void *second_item)
 {
-    char **file_operands = ft_safe_calloc(DEFAULT_NUM_OF_OPERANDS + 1, sizeof(char *));
+    const t_operand *first = first_item;
+    const t_operand *second = second_item;
 
-    file_operands[0] = ft_safe_strdup(DEFAULT_FILE_OPERAND);
-
-    return file_operands;
+    return ft_strcmp(first->name, second->name);
 }
 
-static char **get_file_operands_from_arguments(const int num_of_file_operands, const char **arguments)
+static int compare_file_operand_entries_by_modification_time(const void *first_item, const void *second_item)
 {
-    char **file_operands = ft_safe_calloc(num_of_file_operands + 1, sizeof(char *));
+    const t_operand *first = first_item;
+    const t_operand *second = second_item;
 
-    int operands_i = 0;
-    int arguments_i = 0;
-    while (arguments[arguments_i] != NULL)
+    return compare_dated_names(file_stats_get_modification_date(first->stats), file_stats_get_modification_date(second->stats), first->name, second->name);
+}
+
+static int compare_file_operand_entries_by_access_time(const void *first_item, const void *second_item)
+{
+    const t_operand *first = first_item;
+    const t_operand *second = second_item;
+
+    return compare_dated_names(file_stats_get_access_date(first->stats), file_stats_get_access_date(second->stats), first->name, second->name);
+}
+
+static void load_long_metadata(t_file_operands *operands, const int print_owner)
+{
+    for (size_t i = 0; i < operands->count; i++)
     {
-        if (!options_is_option_argument(arguments[arguments_i]))
+        t_file_stats *stats = operands->original[i].stats;
+        if (stats == NULL)
+            continue;
+        if (file_stats_load_long(stats, print_owner) == METADATA_FAILED)
         {
-            file_operands[operands_i] = ft_safe_strdup(arguments[arguments_i]);
-            operands_i++;
+            operands->failed = 1;
+            if (operands->failed_path == NULL)
+                operands->failed_path = operands->original[i].name;
         }
-        arguments_i++;
     }
-
-    return file_operands;
 }
 
-static t_file_stats **get_stats_from_file_operands(const int num_of_file_operands, char **file_operands, const int follow_symlinks)
+static int is_directory_operand(const t_file_type type, const int immediate_dirs)
 {
-    t_file_stats **file_operands_stats = ft_safe_calloc(num_of_file_operands + 1, sizeof(t_file_stats *));
-    t_file_stats *(*get_stats)(const char *) = follow_symlinks ? file_stats_get : file_stats_get_without_following_symlinks;
-
-    for (int i = 0; i < num_of_file_operands; i++)
-        file_operands_stats[i] = get_stats(file_operands[i]);
-
-    return file_operands_stats;
+    return type == FILE_TYPE_DIRECTORY && !immediate_dirs;
 }
 
-static t_file_type get_file_operand_type(t_file_stats **file_operands_stats, const unsigned int index, const int has_implicit_default_operand)
+static void group_operands(t_file_operands *operands, const t_listing_policy policy, const int implicit_directory)
 {
-    if (has_implicit_default_operand && index == 0)
-        return FILE_TYPE_DIRECTORY;
-    return file_stats_get_file_type(file_operands_stats[index]);
-}
+    size_t directory_count = 0;
+    for (size_t i = 0; i < operands->count; i++)
+        directory_count += is_directory_operand(file_stats_get_file_type(operands->original[i].stats), policy.immediate_dirs);
+    if (implicit_directory)
+        directory_count = 1;
 
-static int file_operand_matches_category(const t_file_type file_type, const t_file_operand_category category)
-{
-    if (category == FILE_OPERAND_DIRECTORY)
-        return file_type == FILE_TYPE_DIRECTORY;
-    if (category == FILE_OPERAND_ACCESSIBLE)
-        return file_type != FILE_TYPE_UNKNOWN;
-    return file_type != FILE_TYPE_DIRECTORY && file_type != FILE_TYPE_UNKNOWN;
-}
-
-static char **get_file_operands_by_category(char **file_operands, t_file_stats **file_operands_stats, const int has_implicit_default_operand, const t_file_operand_category category, t_file_stats ***matching_stats)
-{
-    unsigned int matching_operands_count = 0;
-
-    for (unsigned int i = 0; file_operands[i] != NULL; i++)
+    operands->files = ft_safe_calloc(operands->count, sizeof(*operands->files));
+    operands->directories = operands->files + operands->count - directory_count;
+    for (size_t i = 0; i < operands->count; i++)
     {
-        const t_file_type file_type = get_file_operand_type(file_operands_stats, i, has_implicit_default_operand);
-        if (file_operand_matches_category(file_type, category))
-            matching_operands_count++;
+        t_operand *item = &operands->original[i];
+        const t_file_type type = file_stats_get_file_type(item->stats);
+        if (implicit_directory || is_directory_operand(type, policy.immediate_dirs))
+            operands->directories[operands->directory_count++] = item;
+        else if (type != FILE_TYPE_UNKNOWN)
+            operands->files[operands->file_count++] = item;
+        else
+            operands->failed = 1;
     }
+}
 
-    char **matching_file_operands = ft_safe_calloc(matching_operands_count + 1, sizeof(char *));
-    if (matching_stats != NULL)
-        *matching_stats = ft_safe_calloc(matching_operands_count + 1, sizeof(**matching_stats));
-    unsigned int matching_operand_index = 0;
+static void sort_groups(t_file_operands *set, t_listing_policy policy)
+{
+    const t_sort_policy sort = { policy.sort_type, policy.time_type, policy.sort_reverse };
+    const t_comparator_fn compare = sort_comparator(sort, compare_file_operand_entries_by_name,
+        compare_file_operand_entries_by_modification_time, compare_file_operand_entries_by_access_time);
+    sort_pointer_array(set->files, set->file_count, sort, compare);
+    sort_pointer_array(set->directories, set->directory_count, sort, compare);
+}
 
-    for (unsigned int i = 0; file_operands[i] != NULL; i++)
+static void copy_names(const t_file_operands *operands, const char **arguments, const int count)
+{
+    if (count == 0)
     {
-        const t_file_type file_type = get_file_operand_type(file_operands_stats, i, has_implicit_default_operand);
-        if (!file_operand_matches_category(file_type, category))
-            continue ;
-
-        matching_file_operands[matching_operand_index] = ft_safe_strdup(file_operands[i]);
-        if (matching_stats != NULL)
-            (*matching_stats)[matching_operand_index] = file_operands_stats[i];
-        matching_operand_index++;
+        operands->original[0].name = ft_safe_strdup(DEFAULT_OPERAND);
+        return;
     }
 
-    return matching_file_operands;
+    size_t copied = 0;
+    for (size_t i = 0; arguments[i]; i++)
+    {
+        if (!options_is_option_argument(arguments[i]))
+            operands->original[copied++].name = ft_safe_strdup(arguments[i]);
+    }
 }
 
-char **file_operands_get(const int num_of_file_operands, const char **arguments)
+static void load_basic_metadata(const t_file_operands *operands, const int follow_links)
 {
-    if (num_of_file_operands < 0 || (num_of_file_operands > 0 && arguments == NULL))
-        return NULL;
+    t_file_stats *(*load)(const char *) = follow_links ? file_stats_get : file_stats_get_without_following_symlinks;
 
-    if (num_of_file_operands == 0)
-        return get_default_file_operands();
-
-    return get_file_operands_from_arguments(num_of_file_operands, arguments);
+    for (size_t i = 0; i < operands->count; i++)
+        operands->original[i].stats = load(operands->original[i].name);
 }
 
-t_file_stats **file_operands_get_stats(const int num_of_file_operands, char **file_operands, const int follow_symlinks)
+t_file_operands *file_operands_parse(const char **arguments, const int num_of_operands, const t_listing_policy policy)
 {
-    if (num_of_file_operands < 0 || (num_of_file_operands > 0 && file_operands == NULL))
+    if (num_of_operands < 0 || (num_of_operands > 0 && arguments == NULL))
         return NULL;
 
-    return get_stats_from_file_operands(num_of_file_operands, file_operands, follow_symlinks);
+    t_file_operands *operands = ft_safe_calloc(1, sizeof(t_file_operands));
+
+    operands->count = ft_max(1, num_of_operands);
+    operands->original = ft_safe_calloc(operands->count, sizeof(t_operand));
+    copy_names(operands, arguments, num_of_operands);
+    const int implicit_directory = num_of_operands == 0 && !policy.immediate_dirs;
+    if (!implicit_directory)
+        load_basic_metadata(operands, policy.dereference_symlinks);
+    if (policy.format == FORMAT_LONG)
+        load_long_metadata(operands, policy.print_owner);
+    group_operands(operands, policy, implicit_directory);
+    sort_groups(operands, policy);
+
+    return operands;
 }
 
-char **file_operands_get_accessible(char **file_operands, t_file_stats **file_operands_stats, t_file_stats ***matching_stats)
+size_t file_operands_count(const t_file_operands *operands, const t_operand_group group)
 {
-    if (file_operands == NULL || file_operands_stats == NULL)
-        return NULL;
-
-    return get_file_operands_by_category(file_operands, file_operands_stats, 0, FILE_OPERAND_ACCESSIBLE, matching_stats);
+    if (operands == NULL)
+        return 0;
+    if (group == OPERANDS_FILES)
+        return operands->file_count;
+    if (group == OPERANDS_DIRECTORIES)
+        return operands->directory_count;
+    return operands->count;
 }
 
-char **file_operands_get_non_directory(char **file_operands, t_file_stats **file_operands_stats, const int has_implicit_default_operand, t_file_stats ***matching_stats)
+t_operand file_operands_at(const t_file_operands *operands, const t_operand_group group, const size_t index)
 {
-    if (file_operands == NULL || file_operands_stats == NULL)
-        return NULL;
-
-    return get_file_operands_by_category(file_operands, file_operands_stats, has_implicit_default_operand, FILE_OPERAND_NON_DIRECTORY, matching_stats);
+    if (index >= file_operands_count(operands, group))
+        return (t_operand){0};
+    if (group == OPERANDS_FILES)
+        return *(const t_operand *)operands->files[index];
+    if (group == OPERANDS_DIRECTORIES)
+        return *(const t_operand *)operands->directories[index];
+    return operands->original[index];
 }
 
-char **file_operands_get_directory(char **file_operands, t_file_stats **file_operands_stats, const int has_implicit_default_operand, t_file_stats ***matching_stats)
+int file_operands_contains(const t_file_operands *operands, const char *path)
 {
-    if (file_operands == NULL || file_operands_stats == NULL)
-        return NULL;
+    if (operands == NULL || !ft_is_valid_path(path))
+        return 0;
 
-    return get_file_operands_by_category(file_operands, file_operands_stats, has_implicit_default_operand, FILE_OPERAND_DIRECTORY, matching_stats);
+    for (size_t i = 0; i < operands->count; i++)
+    {
+        if (ft_are_string_equals(operands->original[i].name, path))
+            return 1;
+    }
+
+    return 0;
+}
+
+int file_operands_failed(const t_file_operands *operands)
+{
+    return operands == NULL || operands->failed;
+}
+
+const char *file_operands_failed_path(const t_file_operands *operands)
+{
+    return operands == NULL ? NULL : operands->failed_path;
+}
+
+void file_operands_destroy(t_file_operands **operands_ptr)
+{
+    if (operands_ptr == NULL || *operands_ptr == NULL)
+        return;
+
+    t_file_operands *operands = *operands_ptr;
+    for (size_t i = 0; i < operands->count; i++)
+    {
+        free((void *)operands->original[i].name);
+        file_stats_destroy(&operands->original[i].stats);
+    }
+    free(operands->original);
+    free(operands->files);
+    free(operands);
+    *operands_ptr = NULL;
 }

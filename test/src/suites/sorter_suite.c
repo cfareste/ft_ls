@@ -2,10 +2,14 @@
 #include "CUnit/CUnit.h"
 #include "CUnit/Basic.h"
 #include "sorter.h"
+#include <limits.h>
 #include "parsed_arguments.h"
 #include "libft.h"
 
 #define SUITE_NAME "sorter"
+#define SINGLE_ITEM_COUNT 1
+#define ASCII_SORT_ITEM_COUNT 7
+#define UNSORTED_ITEM_COUNT 3
 
 static int compare_by_ascii(const void *first_string, const void *second_string)
 {
@@ -14,28 +18,28 @@ static int compare_by_ascii(const void *first_string, const void *second_string)
 
 static void should_not_fail_when_passing_a_NULL_pointer(void)
 {
-    sort_pointer_array(NULL, NULL, compare_by_ascii);
+    sort_pointer_array(NULL, 0, (t_sort_policy){0}, compare_by_ascii);
 }
 
 static void should_not_fail_when_passing_a_NULL_file_entry_array(void)
 {
     void *invalid_array = NULL;
 
-    sort_pointer_array(NULL, &invalid_array, compare_by_ascii);
+    sort_pointer_array(&invalid_array, 0, (t_sort_policy){0}, compare_by_ascii);
 }
 
 static void should_not_fail_when_passing_a_NULL_comparator_function(void)
 {
-    void *array[] = { "valid", NULL };
+    void *array[SINGLE_ITEM_COUNT + 1] = { "valid", NULL };
 
-    sort_pointer_array(NULL, array, NULL);
+    sort_pointer_array(array, SINGLE_ITEM_COUNT, (t_sort_policy){0}, NULL);
 }
 
 static void should_do_nothing_when_a_file_entry_array_with_one_entry_is_passed(void)
 {
-    void *array[] = { "file", NULL };
+    void *array[SINGLE_ITEM_COUNT + 1] = { "file", NULL };
 
-    sort_pointer_array(NULL, array, compare_by_ascii);
+    sort_pointer_array(array, SINGLE_ITEM_COUNT, (t_sort_policy){0}, compare_by_ascii);
 
     CU_ASSERT_STRING_EQUAL(array[0], "file");
     CU_ASSERT_PTR_NULL(array[1]);
@@ -43,9 +47,9 @@ static void should_do_nothing_when_a_file_entry_array_with_one_entry_is_passed(v
 
 static void should_do_nothing_when_an_already_sorted_file_entry_array_is_passed(void)
 {
-    void *array[] = { ".hidden", "2file", "FILE", "_file", "a", "f", "file", NULL };
+    void *array[ASCII_SORT_ITEM_COUNT + 1] = { ".hidden", "2file", "FILE", "_file", "a", "f", "file", NULL };
 
-    sort_pointer_array(NULL, array, compare_by_ascii);
+    sort_pointer_array(array, ASCII_SORT_ITEM_COUNT, (t_sort_policy){0}, compare_by_ascii);
 
     CU_ASSERT_STRING_EQUAL(array[0], ".hidden");
     CU_ASSERT_STRING_EQUAL(array[1], "2file");
@@ -59,9 +63,9 @@ static void should_do_nothing_when_an_already_sorted_file_entry_array_is_passed(
 
 static void should_sort_an_unsorted_array(void)
 {
-    void *array[] = { "a", "2file", ".hidden", "_file", "f", "file", "FILE", NULL };
+    void *array[ASCII_SORT_ITEM_COUNT + 1] = { "a", "2file", ".hidden", "_file", "f", "file", "FILE", NULL };
 
-    sort_pointer_array(NULL, array, compare_by_ascii);
+    sort_pointer_array(array, ASCII_SORT_ITEM_COUNT, (t_sort_policy){0}, compare_by_ascii);
 
     CU_ASSERT_STRING_EQUAL(array[0], ".hidden");
     CU_ASSERT_STRING_EQUAL(array[1], "2file");
@@ -78,9 +82,9 @@ static void should_sort_an_unsorted_array_in_reverse_order_when_reverse_option_i
     const char *arguments[] = { "-r", NULL };
     t_result *parsed_arguments_result = parse_arguments(1, arguments);
     t_parsed_arguments *parsed_arguments = result_get_value(parsed_arguments_result);
-    void *array[] = { "a", "2file", ".hidden", "_file", "f", "file", "FILE", NULL };
+    void *array[ASCII_SORT_ITEM_COUNT + 1] = { "a", "2file", ".hidden", "_file", "f", "file", "FILE", NULL };
 
-    sort_pointer_array(parsed_arguments, array, compare_by_ascii);
+    sort_pointer_array(array, ASCII_SORT_ITEM_COUNT, parsed_arguments_sort_policy(parsed_arguments), compare_by_ascii);
 
     CU_ASSERT_STRING_EQUAL(array[0], "file");
     CU_ASSERT_STRING_EQUAL(array[1], "f");
@@ -100,9 +104,9 @@ static void should_preserve_array_order_when_no_sort_overrides_time_and_reverse_
     const char *arguments[] = { "-trU", NULL };
     t_result *result = parse_arguments(1, arguments);
     t_parsed_arguments *parsed_arguments = result_get_value(result);
-    void *array[] = { "b", "a", "c", NULL };
+    void *array[UNSORTED_ITEM_COUNT + 1] = { "b", "a", "c", NULL };
 
-    sort_pointer_array(parsed_arguments, array, compare_by_ascii);
+    sort_pointer_array(array, UNSORTED_ITEM_COUNT, parsed_arguments_sort_policy(parsed_arguments), compare_by_ascii);
 
     CU_ASSERT_TRUE(result_has_succeed(result));
     CU_ASSERT_STRING_EQUAL(array[0], "b");
@@ -113,12 +117,32 @@ static void should_preserve_array_order_when_no_sort_overrides_time_and_reverse_
     result_destroy(&result);
 }
 
+static int compare_initials(const void *first, const void *second)
+{
+    const char a = *(const char *)first;
+    const char b = *(const char *)second;
+    if (a == b)
+        return 0;
+    return a < b ? INT_MIN : INT_MAX;
+}
+
+static void should_preserve_ties_with_extreme_reverse_comparisons(void)
+{
+    void *items[] = { "a-first", "b-first", "a-second", "b-second" };
+    sort_pointer_array(items, 4, (t_sort_policy){ .reverse = 1 }, compare_initials);
+    CU_ASSERT_STRING_EQUAL(items[0], "b-first");
+    CU_ASSERT_STRING_EQUAL(items[1], "b-second");
+    CU_ASSERT_STRING_EQUAL(items[2], "a-first");
+    CU_ASSERT_STRING_EQUAL(items[3], "a-second");
+}
+
 void register_sorter_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, NULL, NULL);
 
     if (suite != NULL)
     {
+        CU_add_test(suite, "stable reverse order with INT_MIN", should_preserve_ties_with_extreme_reverse_comparisons);
         CU_add_test(suite, "should_not_fail_when_passing_a_NULL_pointer", should_not_fail_when_passing_a_NULL_pointer);
         CU_add_test(suite, "should_not_fail_when_passing_a_NULL_file_entry_array", should_not_fail_when_passing_a_NULL_file_entry_array);
         CU_add_test(suite, "should_not_fail_when_passing_a_NULL_comparator_function", should_not_fail_when_passing_a_NULL_comparator_function);

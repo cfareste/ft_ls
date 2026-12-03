@@ -1,4 +1,6 @@
 #include <stdlib.h>
+#include "parsed_arguments.h"
+#include "file_entry_array.h"
 #include "terminal.h"
 #include "libft.h"
 #include "render_strategies.h"
@@ -10,10 +12,21 @@
 
 typedef struct s_column_info
 {
+    size_t columns;
+    size_t rows;
+    size_t *widths;
+    size_t line_width;
     int valid;
-    size_t line_len;
-    size_t *col_arr;
 } t_column_info;
+
+typedef struct s_column_layout
+{
+    const t_file_entry_array *entries;
+    unsigned int count;
+    size_t terminal_width;
+    size_t candidates;
+    t_column_info *infos;
+} t_column_layout;
 
 static size_t get_terminal_width(const t_parsed_arguments *parsed_arguments)
 {
@@ -27,13 +40,9 @@ static size_t get_terminal_width(const t_parsed_arguments *parsed_arguments)
 
 static size_t get_maximum_column_count(const unsigned int file_count, const size_t terminal_width)
 {
-    size_t maximum_column_count = terminal_width / MINIMUM_COLUMN_WIDTH;
+    const size_t fitting_columns = terminal_width / MINIMUM_COLUMN_WIDTH;
 
-    if (maximum_column_count > file_count)
-        maximum_column_count = file_count;
-    if (maximum_column_count == 0)
-        maximum_column_count = 1;
-    return maximum_column_count;
+    return ft_max(1, ft_min(file_count, fitting_columns));
 }
 
 static size_t get_row_count(const unsigned int file_count, const size_t column_count)
@@ -41,39 +50,34 @@ static size_t get_row_count(const unsigned int file_count, const size_t column_c
     return file_count / column_count + (file_count % column_count != 0);
 }
 
-static void initialize_column_infos(t_column_info *column_infos, const size_t maximum_column_count)
+static void measure_columns(const t_column_layout *layout)
 {
-    for (size_t column_count = 1; column_count <= maximum_column_count; column_count++)
+    for (size_t i = 0; i < layout->candidates; i++)
     {
-        t_column_info *column_info = &column_infos[column_count - 1];
+        t_column_info *info = &layout->infos[i];
 
-        column_info->valid = 1;
-        column_info->line_len = COLUMN_SEPARATOR_WIDTH * (column_count - 1);
-        column_info->col_arr = ft_safe_calloc(column_count, sizeof(size_t));
+        info->columns = i + 1;
+        info->rows = get_row_count(layout->count, info->columns);
+        info->valid = 1;
+        info->line_width = COLUMN_SEPARATOR_WIDTH * i;
+        info->widths = ft_safe_calloc(info->columns, sizeof(*info->widths));
     }
-}
 
-static void update_column_infos(t_column_info *column_infos, const size_t maximum_column_count, const unsigned int file_count, const t_file_entry_array *file_entry_array, const size_t terminal_width)
-{
-    for (unsigned int file_index = 0; file_index < file_count; file_index++)
+    for (unsigned int index = 0; index < layout->count; index++)
     {
-        const t_file_entry *entry = file_entry_array_get_at(file_entry_array, file_index);
-        const size_t name_width = file_entry_get_name_length(entry);
+        const size_t width = file_entry_get_name_length(file_entry_array_get_at(layout->entries, index));
 
-        for (size_t candidate = 0; candidate < maximum_column_count; candidate++)
+        for (size_t i = 0; i < layout->candidates; i++)
         {
-            t_column_info *column_info = &column_infos[candidate];
-            const size_t column_count = candidate + 1;
-            const size_t row_count = get_row_count(file_count, column_count);
-            const size_t column_index = file_index / row_count;
-
-            if (!column_info->valid || name_width <= column_info->col_arr[column_index])
+            t_column_info *info = &layout->infos[i];
+            if (!info->valid)
                 continue;
-
-            column_info->line_len += name_width - column_info->col_arr[column_index];
-            column_info->col_arr[column_index] = name_width;
-            if (column_info->line_len > terminal_width)
-                column_info->valid = 0;
+            const size_t column = index / info->rows;
+            if (width <= info->widths[column])
+                continue;
+            info->line_width += width - info->widths[column];
+            info->widths[column] = width;
+            info->valid = info->line_width <= layout->terminal_width;
         }
     }
 }
@@ -81,7 +85,7 @@ static void update_column_infos(t_column_info *column_infos, const size_t maximu
 static void destroy_column_infos(t_column_info *column_infos, const size_t maximum_column_count)
 {
     for (size_t i = 0; i < maximum_column_count; i++)
-        free(column_infos[i].col_arr);
+        free(column_infos[i].widths);
     free(column_infos);
 }
 
@@ -92,6 +96,7 @@ static t_column_info *get_winning_column_info(t_column_info *column_infos, const
         if (column_infos[i - 1].valid)
             return &column_infos[i - 1];
     }
+
     return NULL;
 }
 
@@ -107,26 +112,26 @@ static size_t get_last_column_with_entry(const unsigned int file_count, const si
             return column_index;
         last_column--;
     }
+
     return 0;
 }
 
-
-static void print_entries_in_columns(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array, const unsigned int file_count, const size_t column_count, const size_t *column_widths)
+static void print_entries_in_columns(const t_parsed_arguments *parsed_arguments, const t_column_layout *layout, const t_column_info *info)
 {
-    const size_t row_count = get_row_count(file_count, column_count);
+    const size_t row_count = info->rows;
 
     for (size_t row = 0; row < row_count; row++)
     {
-        const size_t last_column = get_last_column_with_entry(file_count, row, row_count, column_count);
+        const size_t last_column = get_last_column_with_entry(layout->count, row, row_count, info->columns);
 
         for (size_t column = 0; column <= last_column; column++)
         {
             const size_t file_index = column * row_count + row;
-            const t_file_entry *entry = file_entry_array_get_at(file_entry_array, file_index);
+            const t_file_entry *entry = file_entry_array_get_at(layout->entries, file_index);
 
             render_colors_print_name(parsed_arguments, entry);
             if (column < last_column)
-                render_padding(column_widths[column] - file_entry_get_name_length(entry) + COLUMN_SEPARATOR_WIDTH);
+                render_padding(info->widths[column] - file_entry_get_name_length(entry) + COLUMN_SEPARATOR_WIDTH);
         }
         ft_printf("\n");
     }
@@ -145,14 +150,19 @@ void multi_column_strategy(const t_parsed_arguments *parsed_arguments, const t_f
     const size_t maximum_column_count = get_maximum_column_count(file_count, terminal_width);
     t_column_info *column_infos = ft_safe_calloc(maximum_column_count, sizeof(t_column_info));
 
-    initialize_column_infos(column_infos, maximum_column_count);
-    update_column_infos(column_infos, maximum_column_count, file_count, file_entry_array, terminal_width);
-
-    t_column_info *winning_column_info = get_winning_column_info(column_infos, maximum_column_count);
-    if (winning_column_info == NULL)
+    const t_column_layout layout = {
+        .entries = file_entry_array,
+        .count = file_count,
+        .terminal_width = terminal_width,
+        .candidates = maximum_column_count,
+        .infos = column_infos
+    };
+    measure_columns(&layout);
+    const t_column_info *winner = get_winning_column_info(column_infos, maximum_column_count);
+    if (winner == NULL)
         single_column_strategy(parsed_arguments, file_entry_array);
     else
-        print_entries_in_columns(parsed_arguments, file_entry_array, file_count, (size_t)(winning_column_info - column_infos) + 1, winning_column_info->col_arr);
+        print_entries_in_columns(parsed_arguments, &layout, winner);
 
     destroy_column_infos(column_infos, maximum_column_count);
 }
