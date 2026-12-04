@@ -2,8 +2,8 @@
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include "file_entry_array.h"
 #include "libft.h"
+#include "file_entry_array.h"
 
 #define DEFAULT_CAPACITY 8
 #define GROWTH_MULTIPLIER 2

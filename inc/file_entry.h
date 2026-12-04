@@ -1,7 +1,8 @@
 #pragma once
 
-#include "file_stats.h"
+#include <stddef.h>
 #include "sorter.h"
+#include "file_metadata.h"
 
 typedef struct s_file_entry t_file_entry;
 

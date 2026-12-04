@@ -1,9 +1,9 @@
-#include "suites.h"
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
+#include <string.h>
 #include "mocks.h"
-#include "file_stats.h"
+#include "suites.h"
 #include "identity.h"
+#include "file_stats.h"
+#include "CUnit/CUnit.h"
 
 #define SUITE_NAME "file_stats"
 #define LINK_BUFFER_SIZE 300

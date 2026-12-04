@@ -1,7 +1,8 @@
-#include "parsed_arguments.h"
-#include "file_entry.h"
-#include "render_colors.h"
 #include "libft.h"
+#include "file_entry.h"
+#include "file_stats.h"
+#include "render_colors.h"
+#include "parsed_arguments.h"
 
 #define LINK_SEPARATOR " -> "
 

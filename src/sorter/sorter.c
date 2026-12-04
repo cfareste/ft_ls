@@ -1,6 +1,6 @@
 #include <stdlib.h>
-#include "sorter.h"
 #include "libft.h"
+#include "sorter.h"
 
 typedef struct s_merge
 {

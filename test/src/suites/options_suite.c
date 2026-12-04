@@ -1,7 +1,6 @@
 #include "suites.h"
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
 #include "options.h"
+#include "CUnit/CUnit.h"
 
 #define SUITE_NAME "options"
 

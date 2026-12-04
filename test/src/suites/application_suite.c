@@ -1,11 +1,10 @@
 #include <string.h>
-#include "parsed_arguments.h"
-#include "suites.h"
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
 #include "mocks.h"
-#include "application.h"
+#include "suites.h"
 #include "identity.h"
+#include "CUnit/CUnit.h"
+#include "application.h"
+#include "parsed_arguments.h"
 
 #define SUITE_NAME "application"
 

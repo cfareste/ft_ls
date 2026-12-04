@@ -1,6 +1,6 @@
 #include <stddef.h>
-#include "options.h"
 #include "libft.h"
+#include "options.h"
 #include "terminal.h"
 
 #define COLOR_OPTION "--color"

@@ -1,10 +1,9 @@
+#include <limits.h>
+#include "libft.h"
+#include "sorter.h"
 #include "suites.h"
 #include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
-#include "sorter.h"
-#include <limits.h>
 #include "parsed_arguments.h"
-#include "libft.h"
 
 #define SUITE_NAME "sorter"
 #define SINGLE_ITEM_COUNT 1

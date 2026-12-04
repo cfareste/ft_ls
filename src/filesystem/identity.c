@@ -2,8 +2,8 @@
 #include <pwd.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include "identity.h"
 #include "libft.h"
+#include "identity.h"
 
 #define IDENTITY_BUCKET_COUNT 256
 

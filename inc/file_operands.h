@@ -1,7 +1,8 @@
 #pragma once
 
-#include "file_stats.h"
+#include <stddef.h>
 #include "options.h"
+#include "file_stats.h"
 
 typedef struct s_file_operands t_file_operands;
 

@@ -10,8 +10,8 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "libft.h"
 #include <limits.h>
+#include "libft.h"
 
 #define DECIMAL_BUFFER_SIZE (sizeof(unsigned long) * CHAR_BIT + 2)
 

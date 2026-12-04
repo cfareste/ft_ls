@@ -1,6 +1,5 @@
-#include "identity.h"
 #include "suites.h"
-#include "CUnit/CUnit.h"
+#include "identity.h"
 #include "CUnit/Basic.h"
 
 int	main(void)

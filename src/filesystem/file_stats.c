@@ -1,13 +1,13 @@
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <sys/stat.h>
-#include <sys/sysmacros.h>
-#include <sys/xattr.h>
 #include <unistd.h>
+#include <sys/stat.h>
+#include <sys/xattr.h>
+#include <sys/sysmacros.h>
 #include "libft.h"
-#include "file_stats.h"
 #include "identity.h"
+#include "file_stats.h"
 #include "error_reporter.h"
 
 #define STATS_RETRIEVAL_ERROR (-1)

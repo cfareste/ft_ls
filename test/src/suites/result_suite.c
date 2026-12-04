@@ -1,8 +1,6 @@
-#include <stdlib.h>
+#include "result.h"
 #include "suites.h"
 #include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
-#include "result.h"
 
 #define SUITE_NAME "result"
 

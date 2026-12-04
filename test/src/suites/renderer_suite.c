@@ -1,14 +1,12 @@
 #include <stdint.h>
-#include "parsed_arguments.h"
-#include "file_entry_array.h"
-#include "suites.h"
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
-#include "renderer.h"
-#include "render_strategies.h"
-#include "render_colors.h"
 #include "mocks.h"
-
+#include "suites.h"
+#include "renderer.h"
+#include "CUnit/CUnit.h"
+#include "render_colors.h"
+#include "file_entry_array.h"
+#include "parsed_arguments.h"
+#include "render_strategies.h"
 
 #define SUITE_NAME "renderer"
 #define MIXED_WIDTH_NAME_COUNT 4

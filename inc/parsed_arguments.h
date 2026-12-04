@@ -1,7 +1,7 @@
 #pragma once
 
 #include "result.h"
-#include "sorter.h"
+#include "option_types.h"
 #include "file_operands.h"
 
 typedef struct s_parsed_arguments t_parsed_arguments;

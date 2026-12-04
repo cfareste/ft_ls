@@ -1,6 +1,6 @@
 #pragma once
 
-#include "file_stats.h"
+#include "file_metadata.h"
 
 typedef struct s_dir_stream t_dir_stream;
 typedef struct s_dir_entry t_dir_entry;

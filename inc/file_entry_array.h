@@ -1,6 +1,8 @@
 #pragma once
 
+#include <stddef.h>
 #include "file_entry.h"
+#include "file_stats.h"
 
 typedef struct s_file_entry_array t_file_entry_array;
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stddef.h>
+
 #define CURRENT_DIRECTORY "."
 #define PARENT_DIRECTORY ".."
 

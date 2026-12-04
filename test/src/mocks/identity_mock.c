@@ -1,5 +1,5 @@
-#include <pwd.h>
 #include <grp.h>
+#include <pwd.h>
 #include "mocks.h"
 
 struct passwd *getpwuid_mock(uid_t uid)

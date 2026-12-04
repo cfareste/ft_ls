@@ -1,6 +1,5 @@
 #include <errno.h>
 #include <stddef.h>
-#include "libft.h"
 #include "mocks.h"
 
 static void apply_stat_defaults(struct stat *stats)

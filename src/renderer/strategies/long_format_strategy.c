@@ -1,8 +1,8 @@
-#include "parsed_arguments.h"
-#include "file_entry_array.h"
-#include "render_strategies.h"
-#include "render_colors.h"
 #include "libft.h"
+#include "render_colors.h"
+#include "file_entry_array.h"
+#include "parsed_arguments.h"
+#include "render_strategies.h"
 
 #define MONTH_COUNT 12
 #define DEVICE_SEPARATOR ", "

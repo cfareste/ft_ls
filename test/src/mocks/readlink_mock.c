@@ -1,8 +1,8 @@
 #include <errno.h>
 #include <stddef.h>
 #include <sys/types.h>
-#include "mocks.h"
 #include "libft.h"
+#include "mocks.h"
 
 ssize_t readlink_mock(const char *symlink_path, char *target_buff, size_t buff_len)
 {

@@ -1,7 +1,6 @@
 #include <stdlib.h>
 #include "suites.h"
 #include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
 #include "path_builder.h"
 
 #define SUITE_NAME "path_builder"

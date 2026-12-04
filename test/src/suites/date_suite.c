@@ -1,33 +1,19 @@
+#include <time.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
-#include <time.h>
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
 #include "date.h"
+#include "libft.h"
 #include "suites.h"
+#include "CUnit/CUnit.h"
 
 #define SUITE_NAME "date"
 #define UTC_TIMEZONE "UTC0"
 
 static char *original_timezone;
-static int had_original_timezone;
 
 static int set_up_utc_timezone(void)
 {
-    const char *timezone_local = getenv("TZ");
-
-    had_original_timezone = timezone_local != NULL;
-    original_timezone = NULL;
-    if (had_original_timezone)
-    {
-        original_timezone = strdup(timezone_local);
-        if (original_timezone == NULL)
-        {
-            CU_FAIL("Could not save the current timezone");
-            return -1;
-        }
-    }
+    original_timezone = ft_safe_strdup(getenv("TZ"));
     if (setenv("TZ", UTC_TIMEZONE, 1) != 0)
     {
         free(original_timezone);
@@ -43,14 +29,13 @@ static int restore_timezone(void)
 {
     int result;
 
-    if (had_original_timezone)
+    if (original_timezone != NULL)
         result = setenv("TZ", original_timezone, 1);
     else
         result = unsetenv("TZ");
     tzset();
     free(original_timezone);
     original_timezone = NULL;
-    had_original_timezone = 0;
     CU_ASSERT_EQUAL(result, 0);
     return 0;
 }

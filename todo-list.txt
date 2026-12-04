@@ -1,13 +1,6 @@
 TODO:
-19. Añadir tests faltantes a lo que haya sin tests
-
-
-- Reordenar y limpiar includes
-- Borrar posibles comentarios
-- No meter funciones en los .h
-- Revisar que estoy usando funciones safe
-- Revisar syscalls prohibidas
 - Revisar subject
+- Comprobar que todo el comportamiento necesario está implementado
 
 
 TODO Para mejorar siguientes proyectos:

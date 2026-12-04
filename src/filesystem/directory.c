@@ -1,6 +1,6 @@
+#include <errno.h>
 #include <dirent.h>
 #include <stdlib.h>
-#include <errno.h>
 #include "libft.h"
 #include "directory.h"
 #include "error_reporter.h"

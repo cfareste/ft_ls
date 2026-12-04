@@ -1,10 +1,11 @@
-#include <stdio.h>
-#include <string.h>
-#include <stdarg.h>
-#include <unistd.h>
-#include "mocks.h"
 #undef ft_output_flush
+
+#include <stdio.h>
+#include <stdarg.h>
+#include <string.h>
+#include <unistd.h>
 #include "libft.h"
+#include "mocks.h"
 
 #define BUFFER_COUNT 256
 #define PRINT_BUFFER_SIZE 2048

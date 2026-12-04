@@ -1,11 +1,11 @@
 #include <stdlib.h>
-#include "parsed_arguments.h"
-#include "file_entry_array.h"
+#include "libft.h"
+#include "scanner.h"
+#include "renderer.h"
 #include "application.h"
 #include "path_builder.h"
-#include "renderer.h"
-#include "scanner.h"
-#include "libft.h"
+#include "file_entry_array.h"
+#include "parsed_arguments.h"
 
 typedef struct s_application_context
 {

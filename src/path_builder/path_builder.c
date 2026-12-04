@@ -1,7 +1,5 @@
-#include <stdint.h>
-#include <stdlib.h>
-#include "path_builder.h"
 #include "libft.h"
+#include "path_builder.h"
 
 char *build_full_path_with_lengths(const char *directory_path, const size_t directory_length, const char *child_path, const size_t child_length)
 {

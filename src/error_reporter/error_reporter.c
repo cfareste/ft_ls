@@ -1,8 +1,8 @@
 #include <errno.h>
 #include <string.h>
 #include <unistd.h>
-#include "error_reporter.h"
 #include "libft.h"
+#include "error_reporter.h"
 
 #define APPLICATION_PREFIX "ft_ls"
 #define OPENING_DIRECTORY_ERROR "cannot open directory"

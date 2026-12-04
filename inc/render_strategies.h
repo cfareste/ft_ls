@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include "file_entry_array.h"
 #include "parsed_arguments.h"
 

@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <stdarg.h>
+#include <sys/ioctl.h>
 #include "mocks.h"
 
 static unsigned short configured_column_count;

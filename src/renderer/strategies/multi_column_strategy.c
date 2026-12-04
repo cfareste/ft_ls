@@ -1,10 +1,10 @@
 #include <stdlib.h>
-#include "parsed_arguments.h"
-#include "file_entry_array.h"
-#include "terminal.h"
 #include "libft.h"
-#include "render_strategies.h"
+#include "terminal.h"
 #include "render_colors.h"
+#include "file_entry_array.h"
+#include "parsed_arguments.h"
+#include "render_strategies.h"
 
 #define DEFAULT_TERMINAL_WIDTH 80
 #define MINIMUM_COLUMN_WIDTH 3

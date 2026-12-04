@@ -1,9 +1,9 @@
 #undef time
 #undef ctime
 
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <time.h>
 #include "mocks.h"
 
 static char trace[8192];

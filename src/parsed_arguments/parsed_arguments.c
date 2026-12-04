@@ -1,10 +1,9 @@
 #include <stdlib.h>
-#include "parsed_arguments.h"
+#include "libft.h"
 #include "options.h"
 #include "file_operands.h"
-#include "sorter.h"
 #include "error_reporter.h"
-#include "libft.h"
+#include "parsed_arguments.h"
 
 struct s_parsed_arguments
 {

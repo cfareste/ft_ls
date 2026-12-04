@@ -1,11 +1,10 @@
-#include "suites.h"
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
-#include "mocks.h"
-#include "parsed_arguments.h"
-#include "file_stats.h"
 #include <errno.h>
 #include <string.h>
+#include "mocks.h"
+#include "suites.h"
+#include "file_stats.h"
+#include "CUnit/CUnit.h"
+#include "parsed_arguments.h"
 
 #define SUITE_NAME "parsed_arguments"
 

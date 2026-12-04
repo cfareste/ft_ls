@@ -1,9 +1,8 @@
 #include <string.h>
-#include "suites.h"
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
 #include "mocks.h"
+#include "suites.h"
 #include "scanner.h"
+#include "CUnit/CUnit.h"
 #include "file_entry_array.h"
 #include "parsed_arguments.h"
 

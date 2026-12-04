@@ -1,8 +1,8 @@
-#include "parsed_arguments.h"
-#include "file_entry_array.h"
-#include "render_strategies.h"
-#include "render_colors.h"
 #include "libft.h"
+#include "render_colors.h"
+#include "file_entry_array.h"
+#include "parsed_arguments.h"
+#include "render_strategies.h"
 
 void directory_entries_prefix_single_column_strategy(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array)
 {

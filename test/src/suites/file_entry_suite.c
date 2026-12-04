@@ -1,9 +1,8 @@
-#include "suites.h"
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
-#include "file_entry_array.h"
-#include "file_stats.h"
 #include "mocks.h"
+#include "suites.h"
+#include "file_stats.h"
+#include "CUnit/CUnit.h"
+#include "file_entry_array.h"
 #include "parsed_arguments.h"
 
 #define SUITE_NAME "file_entry"

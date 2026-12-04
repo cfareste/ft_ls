@@ -1,10 +1,10 @@
 #include <stdlib.h>
-#include "parsed_arguments.h"
-#include "scanner.h"
-#include "file_entry_array.h"
-#include "directory.h"
 #include "libft.h"
+#include "scanner.h"
+#include "directory.h"
 #include "path_builder.h"
+#include "file_entry_array.h"
+#include "parsed_arguments.h"
 
 struct s_scanner_context
 {

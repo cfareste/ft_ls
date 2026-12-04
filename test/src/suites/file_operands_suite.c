@@ -1,9 +1,7 @@
-#include <stdlib.h>
+#include "mocks.h"
 #include "suites.h"
 #include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
 #include "file_operands.h"
-#include "mocks.h"
 
 #define SUITE_NAME "file_operands"
 

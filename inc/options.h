@@ -1,7 +1,7 @@
 #pragma once
 
-#include "option_types.h"
 #include "file_stats.h"
+#include "option_types.h"
 
 typedef struct s_listing_options
 {

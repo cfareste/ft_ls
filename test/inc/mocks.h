@@ -1,11 +1,11 @@
 #pragma once
 
+#include <time.h>
 #include <errno.h>
 #include <stddef.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <sys/sysmacros.h>
-#include <sys/ioctl.h>
-#include <time.h>
 
 typedef struct s_vfs_mock_errors
 {

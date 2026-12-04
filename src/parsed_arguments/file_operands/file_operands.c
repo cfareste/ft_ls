@@ -1,8 +1,8 @@
 #include <stdlib.h>
-#include "file_operands.h"
-#include "sorter.h"
 #include "libft.h"
+#include "sorter.h"
 #include "path_builder.h"
+#include "file_operands.h"
 
 struct s_file_operands
 {

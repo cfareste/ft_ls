@@ -1,6 +1,6 @@
 #include <stdlib.h>
-#include "file_entry.h"
 #include "libft.h"
+#include "file_entry.h"
 #include "path_builder.h"
 
 struct s_file_entry

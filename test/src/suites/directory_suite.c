@@ -1,8 +1,7 @@
-#include "suites.h"
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
-#include "directory.h"
 #include "mocks.h"
+#include "suites.h"
+#include "directory.h"
+#include "CUnit/CUnit.h"
 
 #define SUITE_NAME "directory"
 #define VALID_DIRECTORY_PATH "valid"

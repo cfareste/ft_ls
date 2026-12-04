@@ -1,6 +1,6 @@
-#include "parsed_arguments.h"
-#include "application.h"
 #include "identity.h"
+#include "application.h"
+#include "parsed_arguments.h"
 
 int	main(const int argc, const char **argv)
 {
