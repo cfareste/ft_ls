@@ -37,18 +37,25 @@ static int should_skip_entry(const t_scan_state *state, const t_dir_entry *entry
     return state->context->filter_hidden_files && directory_is_entry_hidden_file(entry);
 }
 
-static t_file_entry *create_entry_from_metadata(t_scan_state *state, const char *name, const char *path)
+static t_file_stats *retrieve_entry_stats(t_scan_state *state, const char *path)
 {
-    if (path == NULL)
-        path = name;
     t_file_stats *stats = file_stats_retrieve(path, KEEP_SYMLINK, state->context->metadata_level);
+
     if (stats == NULL || file_stats_target_retrieval_failed(stats))
     {
         file_stats_report_target_error(stats, path);
         record_failed_entry(state, path);
     }
 
+    return stats;
+}
+
+static t_file_entry *create_entry_from_metadata(t_scan_state *state, const char *name, const char *path)
+{
+    t_file_stats *stats = retrieve_entry_stats(state, path == NULL ? name : path);
+
     t_file_entry *entry = file_entry_create_from_stats(name, stats);
+
     file_stats_destroy(&stats);
     return entry;
 }
@@ -69,6 +76,25 @@ static int needs_full_path(const t_scan_state *state, const int should_retrieve_
     return should_retrieve_stats || (state->context->color_files && type == FILE_TYPE_SYMLINK);
 }
 
+static char *create_entry_path(const t_scan_state *state, const char *entry_name, const int should_retrieve_stats, const t_file_type type)
+{
+    if (!needs_full_path(state, should_retrieve_stats, type))
+        return NULL;
+
+    return build_full_path_with_lengths(state->directory_path, state->directory_path_length, entry_name, ft_strlen(entry_name));
+}
+
+static t_file_entry *create_entry(t_scan_state *state, const char *entry_name, const t_file_type type, const int should_retrieve_stats, const char *path)
+{
+    if (should_retrieve_stats)
+        return create_entry_from_metadata(state, entry_name, path);
+
+    t_file_entry *entry = file_entry_create(entry_name);
+    file_entry_set_type(entry, type);
+
+    return entry;
+}
+
 static void append_entry(t_scan_state *state, const t_dir_entry *directory_entry, t_file_entry_array *entries)
 {
     if (should_skip_entry(state, directory_entry))
@@ -77,20 +103,8 @@ static void append_entry(t_scan_state *state, const t_dir_entry *directory_entry
     const char *entry_name = directory_get_entry_name(directory_entry);
     const t_file_type type = directory_get_entry_type(directory_entry);
     const int should_retrieve_stats = should_retrieve_entry_stats(state->context, type);
-    t_file_entry *entry;
-    char *path = NULL;
-
-    if (needs_full_path(state, should_retrieve_stats, type))
-        path = build_full_path_with_lengths(state->directory_path, state->directory_path_length,
-            entry_name, ft_strlen(entry_name));
-
-    if (should_retrieve_stats)
-        entry = create_entry_from_metadata(state, entry_name, path);
-    else
-    {
-        entry = file_entry_create(entry_name);
-        file_entry_set_type(entry, type);
-    }
+    char *path = create_entry_path(state, entry_name, should_retrieve_stats, type);
+    t_file_entry *entry = create_entry(state, entry_name, type, should_retrieve_stats, path);
 
     if (state->context->color_files && file_entry_get_type(entry) == FILE_TYPE_SYMLINK)
         file_entry_set_owned_path(entry, path);
@@ -125,13 +139,18 @@ static t_result *create_scan_result(const t_scan_state *state, t_file_entry_arra
 
 static t_scan_state create_scan_state(const t_scanner_context *context, const char *path)
 {
-    return (t_scan_state){
-        .context = context,
-        .directory_path = path,
-        .directory_path_length = ft_strlen(path),
-        .is_current_directory = ft_are_string_equals(path, CURRENT_DIRECTORY),
+    t_scan_state state = {
         .directory_stream = directory_open(path)
     };
+
+    if (state.directory_stream == NULL)
+        return state;
+
+    state.context = context;
+    state.directory_path = path;
+    state.directory_path_length = ft_strlen(path);
+    state.is_current_directory = ft_are_string_equals(path, CURRENT_DIRECTORY);
+    return state;
 }
 
 t_scanner_context *scanner_context_create(const t_parsed_arguments *parsed_arguments)

@@ -23,14 +23,14 @@ t_result *parse_arguments(const int num_of_arguments, const char *const *argumen
     if (num_of_arguments < 0 || arguments == NULL)
         return NULL;
 
-    const t_options option_result = options_parse(arguments);
-    if (option_result.invalid_option != '\0')
-        return handle_invalid_option(option_result.invalid_option);
+    const t_options options = options_parse(arguments);
+    if (options.invalid_option != '\0')
+        return handle_invalid_option(options.invalid_option);
 
     t_parsed_arguments *parsed_arguments = ft_safe_calloc(1, sizeof(t_parsed_arguments));
-    const int num_of_file_operands = num_of_arguments - option_result.option_argument_count;
+    const int num_of_file_operands = num_of_arguments - options.option_argument_count;
 
-    parsed_arguments->options = option_result.options;
+    parsed_arguments->options = options.listing;
     parsed_arguments->operands = file_operands_parse(arguments, num_of_file_operands, parsed_arguments->options);
 
     if (file_operands_failed(parsed_arguments->operands))

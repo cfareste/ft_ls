@@ -151,7 +151,7 @@ static void print_link_count(const t_file_entry *entry, const t_column_widths wi
     ft_printf("%lu ", link_count);
 }
 
-static void print_padded_text(const char *text, const size_t width)
+static void print_text_with_padding(const char *text, const size_t width)
 {
     const char *display_text = text ? text : UNKNOWN_FIELD;
     const size_t text_width = ft_strlen(display_text);
@@ -214,8 +214,8 @@ static void print_failed_entry(const t_file_entry *entry, const t_column_widths 
     print_alignment_padding(widths.link_count, 1);
     ft_printf(UNKNOWN_FIELD " ");
     if (widths.show_author)
-        print_padded_text(NULL, widths.author);
-    print_padded_text(NULL, widths.group);
+        print_text_with_padding(NULL, widths.author);
+    print_text_with_padding(NULL, widths.group);
     print_alignment_padding(widths.size, 1);
     ft_printf(UNKNOWN_FIELD " " UNKNOWN_FIELD);
     print_alignment_padding(widths.date, 1);
@@ -234,8 +234,8 @@ static void print_entry(const t_long_listing *listing, const t_file_entry *entry
     print_mode_string(entry, listing->has_acl);
     print_link_count(entry, widths);
     if (widths.show_author)
-        print_padded_text(file_entry_get_author(entry), widths.author);
-    print_padded_text(file_entry_get_group(entry), widths.group);
+        print_text_with_padding(file_entry_get_author(entry), widths.author);
+    print_text_with_padding(file_entry_get_group(entry), widths.group);
     print_size(entry, widths);
     print_date(entry, listing->time_type);
     render_colors_print_name_with_target(listing->arguments, entry);

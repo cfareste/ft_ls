@@ -6,10 +6,10 @@
 
 struct s_file_operands
 {
-    t_operand *original;
-    size_t count;
+    t_operand *cli_operands;
     t_operand **files;
     t_operand **directories;
+    size_t count;
     size_t file_count;
     size_t directory_count;
     int failed;
@@ -48,7 +48,7 @@ static void group_operands(t_file_operands *operands, const t_listing_options op
 {
     size_t directory_count = 0;
     for (size_t i = 0; i < operands->count; i++)
-        directory_count += is_directory_operand(file_stats_get_type(operands->original[i].stats), options.immediate_dirs);
+        directory_count += is_directory_operand(file_stats_get_type(operands->cli_operands[i].stats), options.immediate_dirs);
     if (implicit_directory)
         directory_count = 1;
 
@@ -56,7 +56,7 @@ static void group_operands(t_file_operands *operands, const t_listing_options op
     operands->directories = operands->files + operands->count - directory_count;
     for (size_t i = 0; i < operands->count; i++)
     {
-        t_operand *item = &operands->original[i];
+        t_operand *item = &operands->cli_operands[i];
         const t_file_type type = file_stats_get_type(item->stats);
 
         if (file_stats_target_retrieval_failed(item->stats))
@@ -85,7 +85,7 @@ static void copy_names(const t_file_operands *operands, const char *const *argum
 {
     if (count == 0)
     {
-        operands->original[0].name = ft_safe_strdup(CURRENT_DIRECTORY);
+        operands->cli_operands[0].name = ft_safe_strdup(CURRENT_DIRECTORY);
         return;
     }
 
@@ -93,7 +93,7 @@ static void copy_names(const t_file_operands *operands, const char *const *argum
     for (size_t i = 0; arguments[i]; i++)
     {
         if (!options_is_option_argument(arguments[i]))
-            operands->original[copied++].name = ft_safe_strdup(arguments[i]);
+            operands->cli_operands[copied++].name = ft_safe_strdup(arguments[i]);
     }
 }
 
@@ -104,7 +104,7 @@ static void retrieve_operand_metadata(const t_file_operands *operands, const t_l
 
     for (size_t i = 0; i < operands->count; i++)
     {
-        t_operand *operand = &operands->original[i];
+        t_operand *operand = &operands->cli_operands[i];
         operand->stats = file_stats_retrieve(operand->name, links, level);
     }
 }
@@ -117,7 +117,7 @@ t_file_operands *file_operands_parse(const char *const *arguments, const int num
     t_file_operands *operands = ft_safe_calloc(1, sizeof(t_file_operands));
 
     operands->count = ft_max(1, num_of_operands);
-    operands->original = ft_safe_calloc(operands->count, sizeof(t_operand));
+    operands->cli_operands = ft_safe_calloc(operands->count, sizeof(t_operand));
     copy_names(operands, arguments, num_of_operands);
     const int implicit_directory = num_of_operands == 0 && !options.immediate_dirs;
     if (!implicit_directory)
@@ -147,7 +147,7 @@ t_operand file_operands_get_at(const t_file_operands *operands, const t_operand_
         return *operands->files[index];
     if (group == OPERANDS_DIRECTORIES)
         return *operands->directories[index];
-    return operands->original[index];
+    return operands->cli_operands[index];
 }
 
 int file_operands_contains(const t_file_operands *operands, const char *path)
@@ -157,7 +157,7 @@ int file_operands_contains(const t_file_operands *operands, const char *path)
 
     for (size_t i = 0; i < operands->count; i++)
     {
-        if (ft_are_string_equals(operands->original[i].name, path))
+        if (ft_are_string_equals(operands->cli_operands[i].name, path))
             return 1;
     }
 
@@ -177,10 +177,10 @@ void file_operands_destroy(t_file_operands **operands_ptr)
     t_file_operands *operands = *operands_ptr;
     for (size_t i = 0; i < operands->count; i++)
     {
-        free((void *)operands->original[i].name);
-        file_stats_destroy(&operands->original[i].stats);
+        free((void *)operands->cli_operands[i].name);
+        file_stats_destroy(&operands->cli_operands[i].stats);
     }
-    free(operands->original);
+    free(operands->cli_operands);
     free(operands->files);
     free(operands);
     *operands_ptr = NULL;

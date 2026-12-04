@@ -50,9 +50,9 @@ t_file_entry *file_entry_create_with_info(const char *name, const t_file_info *i
     return entry;
 }
 
-t_file_entry *file_entry_create(const char *name)
+t_file_entry *file_entry_create(const char *file_name)
 {
-    return file_entry_create_with_info(name, NULL);
+    return file_entry_create_with_info(file_name, NULL);
 }
 
 const t_file_info *file_entry_get_info(const t_file_entry *entry)
@@ -66,8 +66,8 @@ const t_file_info *file_entry_get_info(const t_file_entry *entry)
 t_file_entry *file_entry_create_from_stats(const char *file_name, const t_file_stats *file_stats)
 {
     t_file_entry *entry = file_entry_create_with_info(file_name, file_stats_get_info(file_stats));
-
     file_entry_set_link_target(entry, file_stats_get_link_target(file_stats));
+
     return entry;
 }
 
