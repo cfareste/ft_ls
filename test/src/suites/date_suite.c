@@ -110,7 +110,7 @@ static void should_convert_year_boundary(void)
     CU_ASSERT_EQUAL(date.timestamp, timestamp);
 }
 
-static void should_map_every_month_abbreviation(void)
+static void should_parse_every_calendar_month(void)
 {
     static const time_t timestamps[] = {
         1704112496, 1706790896, 1709296496, 1711974896,
@@ -162,14 +162,6 @@ static void should_compare_dates_by_seconds_then_nanoseconds(void)
     CU_ASSERT_EQUAL(date_compare_newest_first(newer_fraction, newer_fraction), 0);
 }
 
-static void should_handle_month_abbreviation_boundaries(void)
-{
-    CU_ASSERT_STRING_EQUAL(date_get_month_abbreviation(0), "?");
-    CU_ASSERT_STRING_EQUAL(date_get_month_abbreviation(1), "Jan");
-    CU_ASSERT_STRING_EQUAL(date_get_month_abbreviation(12), "Dec");
-    CU_ASSERT_STRING_EQUAL(date_get_month_abbreviation(13), "?");
-}
-
 void register_date_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, set_up_utc_timezone, restore_timezone, NULL, NULL);
@@ -182,7 +174,6 @@ void register_date_suite(void)
     CU_add_test(suite, "should_convert_leap_day_with_two_digit_day", should_convert_leap_day_with_two_digit_day);
     CU_add_test(suite, "should_convert_single_digit_day_and_month", should_convert_single_digit_day_and_month);
     CU_add_test(suite, "should_convert_year_boundary", should_convert_year_boundary);
-    CU_add_test(suite, "should_handle_month_abbreviation_boundaries", should_handle_month_abbreviation_boundaries);
-    CU_add_test(suite, "should_map_every_month_abbreviation", should_map_every_month_abbreviation);
+    CU_add_test(suite, "should_parse_every_calendar_month", should_parse_every_calendar_month);
     CU_add_test(suite, "should_return_the_current_timestamp", should_return_the_current_timestamp);
 }

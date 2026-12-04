@@ -48,15 +48,15 @@ static void should_detect_the_acl_type_for_each_file(void)
     t_file_stats *real_acl = file_stats_get("real_acl");
     t_file_stats *access_denied_with_selinux = file_stats_get("access_denied_with_selinux");
 
-    file_stats_load_long(no_acl, 1);
+    file_stats_retrieve_optional_metadata(no_acl, 1);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(no_acl), FILE_ACL_NONE);
-    file_stats_load_long(unknown_acl, 1);
+    file_stats_retrieve_optional_metadata(unknown_acl, 1);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(unknown_acl), FILE_ACL_UNKNOWN);
-    file_stats_load_long(selinux_only, 1);
+    file_stats_retrieve_optional_metadata(selinux_only, 1);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(selinux_only), FILE_ACL_SELINUX_ONLY);
-    file_stats_load_long(real_acl, 1);
+    file_stats_retrieve_optional_metadata(real_acl, 1);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(real_acl), FILE_ACL_REAL);
-    file_stats_load_long(access_denied_with_selinux, 1);
+    file_stats_retrieve_optional_metadata(access_denied_with_selinux, 1);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(access_denied_with_selinux), FILE_ACL_SELINUX_ONLY);
     CU_ASSERT(verify_that_no_error_was_printed());
 
@@ -80,11 +80,11 @@ static void should_detect_default_posix_acl_and_probe_selinux_when_xattrs_are_un
     t_file_stats *default_acl_on_file = file_stats_get("default_acl_on_file");
     t_file_stats *unsupported_posix_with_selinux = file_stats_get("unsupported_posix_with_selinux");
 
-    CU_ASSERT_EQUAL(file_stats_load_long(default_acl, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(default_acl, 1), METADATA_READY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(default_acl), FILE_ACL_REAL);
-    CU_ASSERT_EQUAL(file_stats_load_long(default_acl_on_file, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(default_acl_on_file, 1), METADATA_READY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(default_acl_on_file), FILE_ACL_NONE);
-    CU_ASSERT_EQUAL(file_stats_load_long(unsupported_posix_with_selinux, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(unsupported_posix_with_selinux, 1), METADATA_READY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(unsupported_posix_with_selinux), FILE_ACL_SELINUX_ONLY);
     CU_ASSERT(verify_that_no_error_was_printed());
 
@@ -104,7 +104,7 @@ static void should_only_check_selinux_attributes_for_symlinks(void)
     t_file_stats *stats = file_stats_get_without_following_symlinks("link");
 
     CU_ASSERT_EQUAL(file_stats_get_type(stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_load_long(stats, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(stats, 1), METADATA_READY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(stats), FILE_ACL_SELINUX_ONLY);
     CU_ASSERT(verify_that_no_error_was_printed());
 
@@ -127,13 +127,13 @@ static void should_classify_acl_retrieval_errors(void)
     t_file_stats *unsupported = file_stats_get("unsupported");
     t_file_stats *unexpected = file_stats_get("unexpected");
 
-    CU_ASSERT_EQUAL(file_stats_load_long(permission_denied, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(permission_denied, 1), METADATA_READY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(permission_denied), FILE_ACL_UNKNOWN);
-    CU_ASSERT_EQUAL(file_stats_load_long(missing_xattr_target, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(missing_xattr_target, 1), METADATA_READY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(missing_xattr_target), FILE_ACL_UNKNOWN);
-    CU_ASSERT_EQUAL(file_stats_load_long(unsupported, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(unsupported, 1), METADATA_READY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(unsupported), FILE_ACL_NONE);
-    CU_ASSERT_EQUAL(file_stats_load_long(unexpected, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(unexpected, 1), METADATA_READY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(unexpected), FILE_ACL_UNKNOWN);
     CU_ASSERT(verify_that_no_error_was_printed());
 
@@ -638,7 +638,7 @@ static void should_return_NULL_for_the_target_pointed_by_a_symlink_if_stats_of_a
 
     t_file_stats *stats = file_stats_get_without_following_symlinks("noLink");
 
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     CU_ASSERT_PTR_NULL(file_stats_get_link_target(stats));
     CU_ASSERT_FALSE(file_stats_target_retrieval_failed(stats));
 
@@ -661,7 +661,7 @@ static void should_return_the_target_pointed_by_a_symlink(void)
 
     t_file_stats *stats = file_stats_get_without_following_symlinks("link");
 
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     CU_ASSERT_STRING_EQUAL(file_stats_get_link_target(stats), long_target);
     CU_ASSERT_FALSE(file_stats_target_retrieval_failed(stats));
 
@@ -679,7 +679,7 @@ static void should_return_true_for_target_retrieval_failed_if_readlink_fails(voi
     t_file_stats *stats = file_stats_get_without_following_symlinks("failingLink");
 
     CU_ASSERT_FALSE(file_stats_target_retrieval_failed(stats));
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     CU_ASSERT_PTR_NULL(file_stats_get_link_target(stats));
     CU_ASSERT_TRUE(file_stats_target_retrieval_failed(stats));
     CU_ASSERT(verify_that_the_error_printed_is(
@@ -705,7 +705,7 @@ static void should_return_the_author_of_a_file(void)
 
     t_file_stats *stats = file_stats_get("file");
 
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     CU_ASSERT_STRING_EQUAL(file_stats_get_author(stats), "alice");
     CU_ASSERT(verify_that_no_error_was_printed());
 
@@ -722,7 +722,7 @@ static void should_return_the_author_id_if_the_author_is_not_found(void)
 
     t_file_stats *stats = file_stats_get("file");
 
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     CU_ASSERT_STRING_EQUAL(file_stats_get_author(stats), "12345");
 
     file_stats_destroy(&stats);
@@ -743,7 +743,7 @@ static void should_return_the_group_of_a_file(void)
 
     t_file_stats *stats = file_stats_get_without_following_symlinks("file");
 
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     CU_ASSERT_STRING_EQUAL(file_stats_get_group(stats), "developers");
     CU_ASSERT(verify_that_no_error_was_printed());
 
@@ -760,7 +760,7 @@ static void should_return_the_group_id_if_the_group_is_not_found(void)
 
     t_file_stats *stats = file_stats_get_without_following_symlinks("file");
 
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     CU_ASSERT_STRING_EQUAL(file_stats_get_group(stats), "12345");
 
     file_stats_destroy(&stats);
@@ -875,9 +875,9 @@ static void should_return_NULL_when_an_error_reading_symbolic_links_occurs(void)
 
     t_file_stats *stats = file_stats_get_without_following_symlinks("failingLink");
 
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     const char *target = file_stats_get_link_target(stats);
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     const char *retried_target = file_stats_get_link_target(stats);
 
     CU_ASSERT_PTR_NULL(target);
@@ -929,11 +929,11 @@ static void should_cache_colliding_identities_and_failed_acl_lookups(void)
     t_file_stats *collision = file_stats_get_without_following_symlinks("collision");
     t_file_stats *repeated = file_stats_get_without_following_symlinks("repeated");
 
-    CU_ASSERT_EQUAL(file_stats_load_long(first, 1), METADATA_READY);
-    CU_ASSERT_EQUAL(file_stats_load_long(collision, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(first, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(collision, 1), METADATA_READY);
     trace_start();
-    CU_ASSERT_EQUAL(file_stats_load_long(repeated, 1), METADATA_READY);
-    CU_ASSERT_EQUAL(file_stats_load_long(repeated, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(repeated, 1), METADATA_READY);
+    CU_ASSERT_EQUAL(file_stats_retrieve_optional_metadata(repeated, 1), METADATA_READY);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(repeated), FILE_ACL_UNKNOWN);
     CU_ASSERT(verify_that_no_error_was_printed());
     CU_ASSERT_STRING_EQUAL(trace_finish(), "lgetxattr repeated\nattribute system.posix_acl_access\n");

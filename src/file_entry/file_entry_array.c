@@ -44,13 +44,17 @@ static size_t get_text_width(const char *text)
     return ft_strlen(text);
 }
 
+static int file_info_is_valid(const t_file_info *info)
+{
+    return info != NULL && info->type != FILE_TYPE_UNKNOWN;
+}
+
 static void update_array_metadata(t_file_entry_array *array, const t_file_info *entry, const int show_author)
 {
     if (entry->acl_type != FILE_ACL_NONE)
         array->has_acl = 1;
 
-    array->biggest_link_count = entry->link_count > array->biggest_link_count
-        ? entry->link_count : array->biggest_link_count;
+    array->biggest_link_count = ft_max(array->biggest_link_count, entry->link_count);
 
     if (show_author)
         array->biggest_author_width = ft_max(array->biggest_author_width, get_text_width(entry->author));
@@ -66,7 +70,7 @@ static void update_array_metadata(t_file_entry_array *array, const t_file_info *
         array->biggest_device_width = ft_max(array->biggest_device_width, device_width);
     }
 
-    if (entry->type != FILE_TYPE_UNKNOWN)
+    if (file_info_is_valid(entry))
         array->biggest_date_width = DATE_COLUMN_WIDTH;
 }
 

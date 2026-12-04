@@ -2,8 +2,6 @@
 #include "date.h"
 #include "libft.h"
 
-#define UNKNOWN_MONTH "?"
-
 enum e_ctime_layout
 {
     MONTH_OFFSET = 4,
@@ -16,7 +14,7 @@ enum e_ctime_layout
     MONTH_COUNT = 12
 };
 
-static const char *const months[] = {
+static const char *const CTIME_MONTH_TOKENS[MONTH_COUNT] = {
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
 };
@@ -25,7 +23,7 @@ static int get_month_number(const char *month)
 {
     for (int i = 0; i < MONTH_COUNT; i++)
     {
-        if (ft_strncmp(month, months[i], MONTH_LENGTH) == EQUAL_STRINGS)
+        if (ft_strncmp(month, CTIME_MONTH_TOKENS[i], MONTH_LENGTH) == EQUAL_STRINGS)
             return i + 1;
     }
     return 0;
@@ -34,13 +32,6 @@ static int get_month_number(const char *month)
 t_date date_empty(void)
 {
     return (t_date){0};
-}
-
-const char *date_get_month_abbreviation(const int month)
-{
-    if (month < 1 || month > MONTH_COUNT)
-        return UNKNOWN_MONTH;
-    return months[month - 1];
 }
 
 t_date date_from_time(const time_t timestamp)

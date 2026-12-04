@@ -424,7 +424,7 @@ static void should_skip_stats_for_a_plain_listing_with_unknown_entry_type(void)
     assert_file_entry_file_type_is(file_entry_array_get_at(sut, 0), FILE_TYPE_UNKNOWN);
 }
 
-static void should_retrieve_advanced_metadata_only_when_long_format_is_active(void)
+static void should_retrieve_optional_metadata_only_when_long_format_is_active(void)
 {
     const t_vfs_mock_entry vfs[] = {
         MOCK_DIR("dir", ".", "..", "link"),
@@ -454,7 +454,7 @@ static void should_retrieve_advanced_metadata_only_when_long_format_is_active(vo
     result_destroy(&parsed_arguments_result);
 }
 
-static void should_include_hidden_entries_and_skip_long_metadata_when_columns_override_long_format(void)
+static void should_include_hidden_entries_and_skip_optional_metadata_when_columns_override_long_format(void)
 {
     const t_vfs_mock_entry vfs[] = {
         MOCK_DIR(".", ".hidden"),
@@ -483,7 +483,7 @@ static void should_include_hidden_entries_and_skip_long_metadata_when_columns_ov
     CU_ASSERT(verify_that_no_error_was_printed());
 }
 
-static void should_not_retrieve_advanced_metadata_without_long_format(void)
+static void should_not_retrieve_optional_metadata_without_long_format(void)
 {
     const t_vfs_mock_entry vfs[] = {
         MOCK_DIR("dir", ".", "..", "link"),
@@ -570,9 +570,9 @@ void register_scanner_suite(void)
         CU_add_test(suite, "should_return_a_valid_array_even_if_it_fails_to_close_a_directory", should_return_a_valid_array_even_if_it_fails_to_close_a_directory);
         CU_add_test(suite, "should_return_a_valid_array_even_if_it_fails_to_access_an_entry", should_return_a_valid_array_even_if_it_fails_to_access_an_entry);
         CU_add_test(suite, "should_skip_stats_for_a_plain_listing_with_unknown_entry_type", should_skip_stats_for_a_plain_listing_with_unknown_entry_type);
-        CU_add_test(suite, "should_retrieve_advanced_metadata_only_when_long_format_is_active", should_retrieve_advanced_metadata_only_when_long_format_is_active);
-        CU_add_test(suite, "should_not_retrieve_advanced_metadata_without_long_format", should_not_retrieve_advanced_metadata_without_long_format);
-        CU_add_test(suite, "should_include_hidden_entries_and_skip_long_metadata_when_columns_override_long_format", should_include_hidden_entries_and_skip_long_metadata_when_columns_override_long_format);
+        CU_add_test(suite, "should_retrieve_optional_metadata_only_when_long_format_is_active", should_retrieve_optional_metadata_only_when_long_format_is_active);
+        CU_add_test(suite, "should_not_retrieve_optional_metadata_without_long_format", should_not_retrieve_optional_metadata_without_long_format);
+        CU_add_test(suite, "should_include_hidden_entries_and_skip_optional_metadata_when_columns_override_long_format", should_include_hidden_entries_and_skip_optional_metadata_when_columns_override_long_format);
         CU_add_test(suite, "should_return_all_entries_if_read_all_is_active_for_a_directory_with_hidden_files", should_return_all_entries_if_read_all_is_active_for_a_directory_with_hidden_files);
         CU_add_test(suite, "should_return_all_entries_if_read_all_is_active_for_a_directory_with_only_hidden_files", should_return_all_entries_if_read_all_is_active_for_a_directory_with_only_hidden_files);
     }

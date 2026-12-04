@@ -1327,32 +1327,6 @@ static void should_render_a_symlink_name_with_its_target_in_long_format(void)
     render_context_destroy(&context);
 }
 
-/*static void should_render_the_name_of_every_entry_with_a_file_entry_array_of_various_elements_separated_by_two_spaces(void)
-{
-    const char *expected_file_name[] = { "file", "file2", "file3", "file4", "file5" };
-    t_file_entry_array *file_entry_array = file_entry_array_create(expected_file_name[0]);
-    file_entry_array_push(&file_entry_array, file_entry_array_create(expected_file_name[1]));
-    file_entry_array_push(&file_entry_array, file_entry_array_create(expected_file_name[2]));
-    file_entry_array_push(&file_entry_array, file_entry_array_create(expected_file_name[3]));
-    file_entry_array_push(&file_entry_array, file_entry_array_create(expected_file_name[4]));
-    file_entry_array_push(file_entry_array, file_entry_create(expected_file_name[0]));
-    file_entry_array_push(file_entry_array, file_entry_create(expected_file_name[1]));
-    file_entry_array_push(file_entry_array, file_entry_create(expected_file_name[2]));
-
-    render_entries(file_entry_array);
-
-    verify_that_the_output_printed_is(
-        "%s  %s  %s  %s  %s\n",
-        expected_file_name[0],
-        expected_file_name[1],
-        expected_file_name[2],
-        expected_file_name[3],
-        expected_file_name[4]
-    );
-
-    file_entry_array_destroy(&file_entry_array);
-}*/
-
 static void should_render_access_date_in_long_format_with_u(void)
 {
     const t_vfs_mock_entry vfs[] = {
@@ -1366,8 +1340,8 @@ static void should_render_access_date_in_long_format_with_u(void)
 
     t_file_stats *stats = file_stats_get_without_following_symlinks("file");
     t_file_entry *entry = file_entry_create_from_stats("file", stats);
-    file_stats_load_long(stats, 1);
-    file_entry_apply_long_metadata(entry, stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
+    file_entry_apply_optional_metadata(entry, stats, 1);
     t_file_entry_array *entries = file_entry_array_create();
     file_entry_array_push(entries, entry);
     t_render_context *context = render_context_create(parsed_arguments);
@@ -1382,12 +1356,63 @@ static void should_render_access_date_in_long_format_with_u(void)
     file_stats_destroy(&stats);
 }
 
+static void should_skip_padding_after_an_incomplete_row(void)
+{
+    const char *args[] = { "-C", NULL };
+    const char *names[] = { "a", "b", "c", "d", "e", NULL };
+    t_file_entry_array *entries = file_entry_array_create();
+
+    MOCK_STDOUT_IS_TTY();
+    MOCK_TERMINAL_COLUMNS(9);
+    get_parsed_arguments_result(1, args);
+    for (size_t i = 0; names[i] != NULL; i++)
+        file_entry_array_push(entries, file_entry_create(names[i]));
+
+    multi_column_strategy(parsed_arguments, entries);
+
+    CU_ASSERT(verify_that_the_output_printed_is("a  c  e\nb  d\n"));
+    file_entry_array_destroy(&entries);
+}
+
+static void should_render_every_month_in_long_format(void)
+{
+    const char *months[] = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    };
+    const char *args[] = { "-l", NULL };
+    get_parsed_arguments_result(1, args);
+    for (int month = 1; month <= 12; month++)
+    {
+        const t_file_info info = {
+            .type = FILE_TYPE_REGULAR,
+            .link_count = 1,
+            .author = "user",
+            .group = "group",
+            .modification_date = {
+                .timestamp = vfs_mock_make_timestamp(1, month, 2000, 12, 0, 0)
+            }
+        };
+        t_file_entry_array *entries = file_entry_array_create();
+        file_entry_array_push(entries, file_entry_create_with_info("file", &info));
+        reset_printing_buffer();
+
+        long_format_strategy(parsed_arguments, entries);
+
+        CU_ASSERT(verify_that_the_output_printed_is(
+            "---------- 1 user group 0 %s  1  2000 file\n", months[month - 1]));
+        file_entry_array_destroy(&entries);
+    }
+}
+
 void register_renderer_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, test_setup, test_teardown);
 
     if (suite != NULL)
     {
+        CU_add_test(suite, "incomplete row padding", should_skip_padding_after_an_incomplete_row);
+        CU_add_test(suite, "long format month abbreviations", should_render_every_month_in_long_format);
         CU_add_test(suite, "should_render_access_date_in_long_format_with_u", should_render_access_date_in_long_format_with_u);
         CU_add_test(suite, "should_print_single_column_entries_when_the_strategy_is_called_directly", should_print_single_column_entries_when_the_strategy_is_called_directly);
         CU_add_test(suite, "should_apply_extension_and_executable_colors", should_apply_extension_and_executable_colors);

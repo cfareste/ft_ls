@@ -108,10 +108,10 @@ static void should_copy_acl_type_from_stats_to_file_entry(void)
     t_file_entry *entry = file_entry_create_from_stats("file_with_acl", stats);
 
     CU_ASSERT_EQUAL(file_entry_get_acl_type(entry), FILE_ACL_NONE);
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(stats), FILE_ACL_REAL);
-    file_stats_load_long(stats, 1);
-    file_entry_apply_long_metadata(entry, stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
+    file_entry_apply_optional_metadata(entry, stats, 1);
     CU_ASSERT_EQUAL(file_entry_get_acl_type(entry), FILE_ACL_REAL);
     CU_ASSERT_EQUAL(file_entry_get_acl_type(entry_sut), FILE_ACL_NONE);
 
@@ -119,7 +119,7 @@ static void should_copy_acl_type_from_stats_to_file_entry(void)
     file_stats_destroy(&stats);
 }
 
-static void should_set_advanced_metadata_from_symlink_stats(void)
+static void should_set_optional_metadata_from_symlink_stats(void)
 {
     const t_vfs_mock_entry vfs[] = {
         MOCK_SYMLINK_WITH_STATS("link", "target",
@@ -135,8 +135,8 @@ static void should_set_advanced_metadata_from_symlink_stats(void)
     stats = file_stats_get_without_following_symlinks("link");
     entry = file_entry_create_from_stats("link", stats);
 
-    file_stats_load_long(stats, 1);
-    file_entry_apply_long_metadata(entry, stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
+    file_entry_apply_optional_metadata(entry, stats, 1);
 
     CU_ASSERT_STRING_EQUAL(file_entry_get_author(entry), "alice");
     CU_ASSERT_STRING_EQUAL(file_entry_get_group(entry), "developers");
@@ -147,14 +147,14 @@ static void should_set_advanced_metadata_from_symlink_stats(void)
     file_stats_destroy(&stats);
 }
 
-static void should_ignore_null_arguments_when_setting_advanced_metadata(void)
+static void should_ignore_null_arguments_when_setting_optional_metadata(void)
 {
     t_file_stats *stats = NULL;
 
-    file_entry_apply_long_metadata(NULL, NULL, 1);
-    file_entry_apply_long_metadata(entry_sut, NULL, 1);
-    file_stats_load_long(stats, 1);
-    file_entry_apply_long_metadata(NULL, stats, 1);
+    file_entry_apply_optional_metadata(NULL, NULL, 1);
+    file_entry_apply_optional_metadata(entry_sut, NULL, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
+    file_entry_apply_optional_metadata(NULL, stats, 1);
 
     CU_ASSERT_PTR_NULL(file_entry_get_author(entry_sut));
     CU_ASSERT_PTR_NULL(file_entry_get_group(entry_sut));
@@ -205,8 +205,8 @@ static void should_track_real_acls_in_a_file_entry_array(void)
         t_file_stats *stats = file_stats_get(paths[i]);
         t_file_entry *entry = file_entry_create_from_stats(paths[i], stats);
 
-        file_stats_load_long(stats, 1);
-        file_entry_apply_long_metadata(entry, stats, 1);
+        file_stats_retrieve_optional_metadata(stats, 1);
+        file_entry_apply_optional_metadata(entry, stats, 1);
         file_entry_array_push(array_sut, entry);
         file_stats_destroy(&stats);
         CU_ASSERT_EQUAL(file_entry_array_has_acl(array_sut), i != 0);
@@ -727,10 +727,10 @@ static void should_widen_columns_without_adding_an_entry_or_blocks(void)
     file_entry_set_type(entry, FILE_TYPE_REGULAR);
     file_entry_array_push(array_sut, entry);
 
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     file_entry_array_update_widths_from_stats(array_sut, stats, 0);
     CU_ASSERT_EQUAL(file_entry_array_get_widths(array_sut).author, 0);
-    file_stats_load_long(stats, 1);
+    file_stats_retrieve_optional_metadata(stats, 1);
     file_entry_array_update_widths_from_stats(array_sut, stats, 1);
 
     CU_ASSERT_EQUAL(file_entry_array_get_length(array_sut), 1);
@@ -980,6 +980,16 @@ static void should_sort_entries_by_access_time_and_break_exact_ties_by_name(void
     result_destroy(&result);
 }
 
+static void should_track_validity_as_the_entry_type_changes(void)
+{
+    CU_ASSERT_FALSE(file_entry_is_valid(NULL));
+    CU_ASSERT_FALSE(file_entry_is_valid(entry_sut));
+    file_entry_set_type(entry_sut, FILE_TYPE_REGULAR);
+    CU_ASSERT_TRUE(file_entry_is_valid(entry_sut));
+    file_entry_set_type(entry_sut, FILE_TYPE_UNKNOWN);
+    CU_ASSERT_FALSE(file_entry_is_valid(entry_sut));
+}
+
 void register_file_entry_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, test_setup, test_teardown);
@@ -988,11 +998,12 @@ void register_file_entry_suite(void)
     {
         CU_add_test(suite, "should_sort_entries_by_access_time_and_break_exact_ties_by_name", should_sort_entries_by_access_time_and_break_exact_ties_by_name);
         CU_add_test(suite, "should_preserve_directory_entry_order_when_U_option_is_active", should_preserve_directory_entry_order_when_U_option_is_active);
+        CU_add_test(suite, "entry validity follows its type", should_track_validity_as_the_entry_type_changes);
         CU_add_test(suite, "should_create_file_entry_correctly", should_create_file_entry_correctly);
         CU_add_test(suite, "should_create_a_file_entry_from_stats", should_create_a_file_entry_from_stats);
         CU_add_test(suite, "should_copy_acl_type_from_stats_to_file_entry", should_copy_acl_type_from_stats_to_file_entry);
-        CU_add_test(suite, "should_set_advanced_metadata_from_symlink_stats", should_set_advanced_metadata_from_symlink_stats);
-        CU_add_test(suite, "should_ignore_null_arguments_when_setting_advanced_metadata", should_ignore_null_arguments_when_setting_advanced_metadata);
+        CU_add_test(suite, "should_set_optional_metadata_from_symlink_stats", should_set_optional_metadata_from_symlink_stats);
+        CU_add_test(suite, "should_ignore_null_arguments_when_setting_optional_metadata", should_ignore_null_arguments_when_setting_optional_metadata);
         CU_add_test(suite, "should_not_retrieve_the_link_target_when_creating_a_file_entry_from_symlink_stats", should_not_retrieve_the_link_target_when_creating_a_file_entry_from_symlink_stats);
         CU_add_test(suite, "should_create_file_entry_array_correctly", should_create_file_entry_array_correctly);
         CU_add_test(suite, "should_track_real_acls_in_a_file_entry_array", should_track_real_acls_in_a_file_entry_array);

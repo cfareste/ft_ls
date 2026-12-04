@@ -36,6 +36,11 @@ static int compare_by_entry_access_time(const void *first_item, const void *seco
     return compare_dated_names(file_entry_get_access_date(first), file_entry_get_access_date(second), first->name, second->name);
 }
 
+static int file_info_is_valid(const t_file_info *info)
+{
+    return info != NULL && info->type != FILE_TYPE_UNKNOWN;
+}
+
 t_file_entry *file_entry_create_with_info(const char *name, const t_file_info *info)
 {
     if (!ft_is_valid_path(name))
@@ -88,7 +93,7 @@ void file_entry_apply_basic_metadata(t_file_entry *entry, const t_file_stats *fi
     entry->info.access_date = info->access_date;
 }
 
-void file_entry_apply_long_metadata(t_file_entry *entry, const t_file_stats *file_stats, const int retrieve_author)
+void file_entry_apply_optional_metadata(t_file_entry *entry, const t_file_stats *file_stats, const int retrieve_author)
 {
     if (entry == NULL || file_stats == NULL)
         return;
@@ -186,6 +191,11 @@ t_file_type file_entry_get_type(const t_file_entry *entry)
         return FILE_TYPE_UNKNOWN;
 
     return entry->info.type;
+}
+
+int file_entry_is_valid(const t_file_entry *entry)
+{
+    return file_info_is_valid(file_entry_get_info(entry));
 }
 
 void file_entry_set_type(t_file_entry *entry, const t_file_type file_type)

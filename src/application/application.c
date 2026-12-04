@@ -22,7 +22,7 @@ static t_file_entry *create_file_operand_entry(const t_parsed_arguments *parsed_
     t_file_entry *entry = file_entry_create_from_stats(file_operand, file_stats);
 
     if (parsed_arguments_get_format(parsed_arguments) == FORMAT_LONG)
-        file_entry_apply_long_metadata(entry, file_stats, parsed_arguments_should_print_owner(parsed_arguments));
+        file_entry_apply_optional_metadata(entry, file_stats, parsed_arguments_should_print_owner(parsed_arguments));
 
     return entry;
 }
@@ -72,8 +72,7 @@ static void process_non_directory_file_operands(const t_parsed_arguments *parsed
 
 static void update_error_code(t_application_context *context, const t_ft_ls_error_code error_code)
 {
-    if (error_code > context->error_code)
-        context->error_code = error_code;
+    context->error_code = ft_max(context->error_code, error_code);
 }
 
 static t_ft_ls_error_code classify_scan_result(const t_application_context *context, const t_result *scan_result)

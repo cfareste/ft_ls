@@ -10,12 +10,13 @@ typedef enum e_metadata_status
     METADATA_FAILED
 } t_metadata_status;
 
-t_metadata_status file_stats_load_long(t_file_stats *stats, int include_owner);
+t_metadata_status file_stats_retrieve_optional_metadata(t_file_stats *stats, int include_owner);
 t_file_stats *file_stats_get(const char *file_path);
 t_file_stats *file_stats_get_following_symlinks(const char *file_path);
 t_file_stats *file_stats_get_without_following_symlinks(const char *file_path);
 long file_stats_get_blocks(const t_file_stats *stats);
 t_permissions file_stats_get_permissions(const t_file_stats *stats);
+int file_stats_is_valid(const t_file_stats *stats);
 t_file_type file_stats_get_type(const t_file_stats *stats);
 t_file_acl_type file_stats_get_acl_type(const t_file_stats *stats);
 unsigned long file_stats_get_link_count(const t_file_stats *stats);

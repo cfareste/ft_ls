@@ -4,6 +4,7 @@
 #include "render_colors.h"
 #include "libft.h"
 
+#define MONTH_COUNT 12
 #define DEVICE_SEPARATOR ", "
 #define DEVICE_SEPARATOR_WIDTH (sizeof(DEVICE_SEPARATOR) - 1)
 #define RECENT_DATE_FORMAT "%s %2d %02d:%02d "
@@ -42,6 +43,11 @@ typedef struct s_long_listing
     int has_acl;
     t_time_type time_type;
 } t_long_listing;
+
+static const char *const MONTH_ABBREVIATIONS[] = {
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+};
 
 static const t_permission_column PERMISSION_COLUMNS[PERMISSION_COLUMN_COUNT] = {
     { PERM_OWNER_READ, PERM_NONE, 'r', 0, 0 },
@@ -96,8 +102,8 @@ static t_column_widths get_column_widths(const t_file_entry_array *entries, cons
     const t_listing_widths measured = file_entry_array_get_widths(entries);
 
     size_t size_width = measured.size;
-    if (measured.device && measured.device + DEVICE_SEPARATOR_WIDTH > size_width)
-        size_width = measured.device + DEVICE_SEPARATOR_WIDTH;
+    if (measured.device != 0)
+        size_width = ft_max(size_width, measured.device + DEVICE_SEPARATOR_WIDTH);
 
     return (t_column_widths){
         .link_count = measured.links,
@@ -175,29 +181,31 @@ static void print_size(const t_file_entry *entry, const t_column_widths widths)
     ft_printf("%ld ", size);
 }
 
-static void print_date(const time_t timestamp)
+static const char *get_month_abbreviation(const int month)
+{
+    if (month < 1 || (size_t)month > MONTH_COUNT)
+        return UNKNOWN_FIELD;
+    return MONTH_ABBREVIATIONS[month - 1];
+}
+
+static void print_date(const t_file_entry *entry, const t_time_type time_type)
 {
     static time_t recent_cutoff = -1;
 
     if (recent_cutoff == -1)
         recent_cutoff = date_get_current_time() - SIX_MONTHS_IN_SECONDS;
 
-    const t_date date = date_from_time(timestamp);
+    const t_date selected = time_type == TIME_ATIME ? file_entry_get_access_date(entry) : file_entry_get_modification_date(entry);
+    const t_date date = date_from_time(selected.timestamp);
+    const char *month = get_month_abbreviation(date.month);
 
     if (date.timestamp >= recent_cutoff)
     {
-        ft_printf(RECENT_DATE_FORMAT,
-                  date_get_month_abbreviation(date.month),
-                  date.day,
-                  date.hour,
-                  date.minute);
+        ft_printf(RECENT_DATE_FORMAT, month, date.day, date.hour, date.minute);
         return;
     }
 
-    ft_printf(OLDER_DATE_FORMAT,
-              date_get_month_abbreviation(date.month),
-              date.day,
-              date.year);
+    ft_printf(OLDER_DATE_FORMAT, month, date.day, date.year);
 }
 
 static void print_failed_entry(const t_file_entry *entry, const t_column_widths widths, const int has_acl)
@@ -217,7 +225,7 @@ static void print_failed_entry(const t_file_entry *entry, const t_column_widths 
 static void print_entry(const t_long_listing *listing, const t_file_entry *entry)
 {
     const t_column_widths widths = listing->widths;
-    if (file_entry_get_type(entry) == FILE_TYPE_UNKNOWN)
+    if (!file_entry_is_valid(entry))
     {
         print_failed_entry(entry, widths, listing->has_acl);
         return;
@@ -229,10 +237,7 @@ static void print_entry(const t_long_listing *listing, const t_file_entry *entry
         print_padded_text(file_entry_get_author(entry), widths.author);
     print_padded_text(file_entry_get_group(entry), widths.group);
     print_size(entry, widths);
-    const t_date date = listing->time_type == TIME_ATIME
-        ? file_entry_get_access_date(entry)
-        : file_entry_get_modification_date(entry);
-    print_date(date.timestamp);
+    print_date(entry, listing->time_type);
     render_colors_print_name_with_target(listing->arguments, entry);
     ft_printf("\n");
 }
@@ -252,7 +257,7 @@ static t_long_listing create_long_listing(const t_parsed_arguments *parsed_argum
 void directory_entries_prefix_long_format_strategy(const t_parsed_arguments *parsed_arguments, const t_file_entry_array *file_entry_array)
 {
     (void)parsed_arguments;
-    const unsigned long total_blocks = (file_entry_array_get_total_blocks(file_entry_array) + 1) / BLOCKS_PER_KIB;
+    const unsigned long total_blocks = ft_ceil_div(file_entry_array_get_total_blocks(file_entry_array), BLOCKS_PER_KIB);
 
     ft_printf(TOTAL_FORMAT, total_blocks);
 }

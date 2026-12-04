@@ -134,7 +134,7 @@ static const char *get_stats_color(const char *name, const t_file_stats *stats)
 
 static void print_colored_text(const char *text, const char *color)
 {
-    if (color == NULL || color[0] == '\0')
+    if (ft_is_str_empty(color))
     {
         ft_printf("%s", text);
         return;

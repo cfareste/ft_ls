@@ -34,6 +34,8 @@ int		ft_isdigit(int c);
 int		ft_isalnum(int c);
 int		ft_isascii(int c);
 int		ft_isprint(int c);
+size_t	ft_ceil_div(size_t value, size_t divisor);
+size_t	ft_clamp_ul(size_t value, size_t min, size_t max);
 int		ft_clamp(int value, int min, int max);
 size_t	ft_is_str_empty(const char *s);
 int		ft_is_valid_path(const char *s);

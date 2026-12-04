@@ -25,7 +25,7 @@ struct s_file_stats
     t_file_info info;
     uid_t author_id;
     gid_t group_id;
-    int long_metadata_loaded;
+    int optional_metadata_retrieved;
     char *target;
     int target_retrieval_failed;
 };
@@ -249,6 +249,11 @@ static t_file_stats *from_stat(const char *path, const struct stat *raw)
     return stats;
 }
 
+static int file_info_is_valid(const t_file_info *info)
+{
+    return info != NULL && info->type != FILE_TYPE_UNKNOWN;
+}
+
 t_file_stats *file_stats_get(const char *file_path)
 {
     if (!ft_is_valid_path(file_path))
@@ -309,20 +314,25 @@ t_file_type file_stats_get_type(const t_file_stats *stats)
     return stats->info.type;
 }
 
-t_metadata_status file_stats_load_long(t_file_stats *stats, const int include_owner)
+int file_stats_is_valid(const t_file_stats *stats)
+{
+    return file_info_is_valid(file_stats_get_info(stats));
+}
+
+t_metadata_status file_stats_retrieve_optional_metadata(t_file_stats *stats, const int include_owner)
 {
     if (stats == NULL)
         return METADATA_FAILED;
 
     if (include_owner && stats->info.author == NULL)
         stats->info.author = identity_get_author(stats->author_id);
-    if (!stats->long_metadata_loaded)
+    if (!stats->optional_metadata_retrieved)
     {
         stats->info.group = identity_get_group(stats->group_id);
         if (stats->info.type == FILE_TYPE_SYMLINK)
             stats->target_retrieval_failed = retrieve_target_pointed_by_link(stats) == -1;
         stats->info.acl_type = get_file_acl_type(stats);
-        stats->long_metadata_loaded = 1;
+        stats->optional_metadata_retrieved = 1;
     }
     if (stats->target_retrieval_failed)
         return METADATA_FAILED;

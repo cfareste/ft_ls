@@ -1,15 +1,4 @@
 TODO:
-20. Añadir ft_max y ft_min y usarlos
-21. Usar clamps?
-22. Wrappear con funciones y mejorar naming donde se hagan cálculos matemáticos (sobre todo para las columnas)
-23. Meter función wrapper para has_permission (permissions & permission)
-24. Naming de options es lioso (listing_options, parsed_options, option...?)
-25. long metadata -> optional metadata
-26. load -> retrieve metadata
-27. Cambiar condición de validez de un file_entry de type unknown a is_valid
-28. Meter en cada función que toque la condición anterior (por ejemplo, en print_date meter la elección del date)
-56. Months abbreviations deberían ir en long format, ya que es lógica de presentación
-
 29. Limpiar identity caché y stdout buffer en application y no en ft_ls.c
 30. Tiene sentido que listing_policy tenga sort_policy en vez de ir por separado?
 31. Usar void en el sorter en vez de en file_operands
@@ -47,6 +36,7 @@ TODO:
 
 
 - Reordenar y limpiar includes
+- No meter funciones en los .h
 - Revisar que estoy usando funciones safe
 - Revisar syscalls prohibidas
 - Revisar subject

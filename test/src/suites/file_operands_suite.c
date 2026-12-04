@@ -22,7 +22,7 @@ static void should_keep_duplicate_operands_and_their_own_stats(void)
 {
     const t_vfs_mock_entry tree[] = { MOCK_FILE("file"), MOCK_NULL_TERMINATOR() };
     const char *args[] = { "-U", "file", "", "file", NULL };
-    t_listing_policy policy = options_parse(args).options;
+    t_listing_options policy = options_parse(args).options;
     vfs_mock_setup(tree);
     t_file_operands *set = file_operands_parse(args, 3, policy);
 
@@ -40,7 +40,7 @@ static void should_keep_duplicate_operands_and_their_own_stats(void)
     CU_ASSERT_PTR_NULL(set);
 }
 
-static void should_keep_the_implicit_directory_without_loading_stats(void)
+static void should_keep_the_implicit_directory_without_retrieving_metadata(void)
 {
     t_file_operands *set = file_operands_parse(NULL, 0, options_parse(NULL).options);
     t_operand operand = file_operands_get_at(set, OPERANDS_DIRECTORIES, 0);
@@ -58,7 +58,7 @@ static void should_group_followed_links_by_resolved_type(void)
     };
     const char *args[] = { "link", NULL };
     vfs_mock_setup(tree);
-    t_listing_policy policy = options_parse(args).options;
+    t_listing_options policy = options_parse(args).options;
     t_file_operands *set = file_operands_parse(args, 1, policy);
     CU_ASSERT_EQUAL(file_stats_get_type(file_operands_get_at(set, OPERANDS_DIRECTORIES, 0).stats),
         FILE_TYPE_DIRECTORY);
@@ -72,7 +72,7 @@ static void should_group_followed_links_by_resolved_type(void)
 
 static void should_reject_invalid_input_and_return_empty_views(void)
 {
-    t_listing_policy policy = options_parse(NULL).options;
+    t_listing_options policy = options_parse(NULL).options;
     CU_ASSERT_PTR_NULL(file_operands_parse(NULL, -1, policy));
     CU_ASSERT_PTR_NULL(file_operands_parse(NULL, 1, policy));
     CU_ASSERT_PTR_NULL(file_operands_get_at(NULL, OPERANDS_FILES, 0).name);
@@ -86,7 +86,7 @@ void register_file_operands_suite(void)
     if (suite == NULL)
         return;
     CU_add_test(suite, "independent duplicate operands", should_keep_duplicate_operands_and_their_own_stats);
-    CU_add_test(suite, "implicit directory", should_keep_the_implicit_directory_without_loading_stats);
+    CU_add_test(suite, "implicit directory", should_keep_the_implicit_directory_without_retrieving_metadata);
     CU_add_test(suite, "followed links", should_group_followed_links_by_resolved_type);
     CU_add_test(suite, "invalid inputs", should_reject_invalid_input_and_return_empty_views);
 }

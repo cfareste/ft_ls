@@ -40,14 +40,14 @@ static int compare_file_operand_entries_by_access_time(const void *first_item, c
     return compare_dated_names(file_stats_get_access_date(first->stats), file_stats_get_access_date(second->stats), first->name, second->name);
 }
 
-static void load_long_metadata(t_file_operands *operands, const int print_owner)
+static void retrieve_optional_metadata(t_file_operands *operands, const int print_owner)
 {
     for (size_t i = 0; i < operands->count; i++)
     {
         t_file_stats *stats = operands->original[i].stats;
         if (stats == NULL)
             continue;
-        if (file_stats_load_long(stats, print_owner) == METADATA_FAILED)
+        if (file_stats_retrieve_optional_metadata(stats, print_owner) == METADATA_FAILED)
         {
             operands->failed = 1;
             if (operands->failed_path == NULL)
@@ -61,11 +61,11 @@ static int is_directory_operand(const t_file_type type, const int immediate_dirs
     return type == FILE_TYPE_DIRECTORY && !immediate_dirs;
 }
 
-static void group_operands(t_file_operands *operands, const t_listing_policy policy, const int implicit_directory)
+static void group_operands(t_file_operands *operands, const t_listing_options options, const int implicit_directory)
 {
     size_t directory_count = 0;
     for (size_t i = 0; i < operands->count; i++)
-        directory_count += is_directory_operand(file_stats_get_type(operands->original[i].stats), policy.immediate_dirs);
+        directory_count += is_directory_operand(file_stats_get_type(operands->original[i].stats), options.immediate_dirs);
     if (implicit_directory)
         directory_count = 1;
 
@@ -75,22 +75,17 @@ static void group_operands(t_file_operands *operands, const t_listing_policy pol
     {
         t_operand *item = &operands->original[i];
         const t_file_type type = file_stats_get_type(item->stats);
-        if (implicit_directory || is_directory_operand(type, policy.immediate_dirs))
+        if (implicit_directory || is_directory_operand(type, options.immediate_dirs))
             operands->directories[operands->directory_count++] = item;
-        else if (type != FILE_TYPE_UNKNOWN)
+        else if (file_stats_is_valid(item->stats))
             operands->files[operands->file_count++] = item;
         else
             operands->failed = 1;
     }
 }
 
-static void sort_groups(const t_file_operands *set, const t_listing_policy policy)
+static void sort_groups(const t_file_operands *set, const t_sort_policy sort)
 {
-    const t_sort_policy sort = {
-        .type = policy.sort_type,
-        .time_type = policy.time_type,
-        .reverse = policy.sort_reverse
-    };
     const t_comparator_fn compare = sort_get_comparator(sort, compare_file_operand_entries_by_name,
         compare_file_operand_entries_by_modification_time, compare_file_operand_entries_by_access_time);
     sort_pointer_array(set->files, set->file_count, sort, compare);
@@ -113,15 +108,15 @@ static void copy_names(const t_file_operands *operands, const char *const *argum
     }
 }
 
-static void load_basic_metadata(const t_file_operands *operands, const int follow_links)
+static void retrieve_basic_metadata(const t_file_operands *operands, const int follow_links)
 {
-    t_file_stats *(*const load)(const char *) = follow_links ? file_stats_get : file_stats_get_without_following_symlinks;
+    t_file_stats *(*const retrieve)(const char *) = follow_links ? file_stats_get : file_stats_get_without_following_symlinks;
 
     for (size_t i = 0; i < operands->count; i++)
-        operands->original[i].stats = load(operands->original[i].name);
+        operands->original[i].stats = retrieve(operands->original[i].name);
 }
 
-t_file_operands *file_operands_parse(const char *const *arguments, const int num_of_operands, const t_listing_policy policy)
+t_file_operands *file_operands_parse(const char *const *arguments, const int num_of_operands, const t_listing_options options)
 {
     if (num_of_operands < 0 || (num_of_operands > 0 && arguments == NULL))
         return NULL;
@@ -131,13 +126,13 @@ t_file_operands *file_operands_parse(const char *const *arguments, const int num
     operands->count = ft_max(1, num_of_operands);
     operands->original = ft_safe_calloc(operands->count, sizeof(t_operand));
     copy_names(operands, arguments, num_of_operands);
-    const int implicit_directory = num_of_operands == 0 && !policy.immediate_dirs;
+    const int implicit_directory = num_of_operands == 0 && !options.immediate_dirs;
     if (!implicit_directory)
-        load_basic_metadata(operands, policy.dereference_symlinks);
-    if (policy.format == FORMAT_LONG)
-        load_long_metadata(operands, policy.print_owner);
-    group_operands(operands, policy, implicit_directory);
-    sort_groups(operands, policy);
+        retrieve_basic_metadata(operands, options.dereference_symlinks);
+    if (options.format == FORMAT_LONG)
+        retrieve_optional_metadata(operands, options.print_owner);
+    group_operands(operands, options, implicit_directory);
+    sort_groups(operands, options.sort);
 
     return operands;
 }

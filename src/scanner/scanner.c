@@ -8,7 +8,7 @@
 
 struct s_scanner_context
 {
-    int retrieve_long_format_metadata;
+    int retrieve_optional_metadata;
     int sort_by_time;
     int recurse;
     int color_files;
@@ -38,7 +38,7 @@ static int should_skip_entry(const t_scan_state *state, const t_dir_entry *entry
     return state->context->filter_hidden_files && directory_is_entry_hidden_file(entry);
 }
 
-static void load_entry_stats(t_scan_state *state, t_file_entry *entry, const char *path)
+static void retrieve_entry_metadata(t_scan_state *state, t_file_entry *entry, const char *path)
 {
     t_file_stats *stats = file_stats_get_without_following_symlinks(path);
     if (stats == NULL)
@@ -48,19 +48,19 @@ static void load_entry_stats(t_scan_state *state, t_file_entry *entry, const cha
     }
 
     file_entry_apply_basic_metadata(entry, stats);
-    if (state->context->retrieve_long_format_metadata)
+    if (state->context->retrieve_optional_metadata)
     {
         const int owner = state->context->retrieve_author;
-        if (file_stats_load_long(stats, owner) == METADATA_FAILED)
+        if (file_stats_retrieve_optional_metadata(stats, owner) == METADATA_FAILED)
             record_failed_entry(state, path);
-        file_entry_apply_long_metadata(entry, stats, owner);
+        file_entry_apply_optional_metadata(entry, stats, owner);
     }
     file_stats_destroy(&stats);
 }
 
 static int should_retrieve_entry_stats(const t_scanner_context *context, const t_file_type type)
 {
-    return context->retrieve_long_format_metadata
+    return context->retrieve_optional_metadata
             || context->sort_by_time
             || (type == FILE_TYPE_UNKNOWN && (context->recurse || context->color_files))
             || (context->color_files && (type == FILE_TYPE_REGULAR || type == FILE_TYPE_DIRECTORY));
@@ -94,7 +94,7 @@ static void append_entry(t_scan_state *state, const t_dir_entry *directory_entry
         const char *stats_path = path;
         if (stats_path == NULL)
             stats_path = entry_name;
-        load_entry_stats(state, entry, stats_path);
+        retrieve_entry_metadata(state, entry, stats_path);
     }
     else
         file_entry_set_type(entry, type);
@@ -145,7 +145,7 @@ t_scanner_context *scanner_context_create(const t_parsed_arguments *parsed_argum
 {
     t_scanner_context *context = ft_safe_calloc(1, sizeof(t_scanner_context));
 
-    context->retrieve_long_format_metadata = parsed_arguments_get_format(parsed_arguments) == FORMAT_LONG;
+    context->retrieve_optional_metadata = parsed_arguments_get_format(parsed_arguments) == FORMAT_LONG;
     context->sort_by_time = parsed_arguments_get_sort_type(parsed_arguments) == SORT_TIME;
     context->recurse = parsed_arguments_should_recurse(parsed_arguments);
     context->color_files = parsed_arguments_should_color_files(parsed_arguments);

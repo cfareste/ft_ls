@@ -6915,7 +6915,7 @@ static void should_apply_R_l_C_g_r_u_U_a_d_color(void)
     CU_ASSERT_EQUAL(result, FT_LS_APPLICATION_SUCCESS);
 }
 
-static void should_load_only_metadata_needed_for_long_rows(void)
+static void should_retrieve_only_metadata_needed_for_long_rows(void)
 {
     const t_vfs_mock_entry tree[] = {
         MOCK_DIR(".", "link", "missing", "file"),
@@ -6990,7 +6990,7 @@ void register_application_suite(void)
 
     if (suite != NULL)
     {
-        CU_add_test(suite, "lazy metadata on first long listing", should_load_only_metadata_needed_for_long_rows);
+        CU_add_test(suite, "lazy metadata on first long listing", should_retrieve_only_metadata_needed_for_long_rows);
         CU_add_test(suite, "calls required by each listing", should_limit_system_calls_to_the_requested_operation);
         CU_add_test(suite, "should_apply_R_l_a_t_r_color", should_apply_R_l_a_t_r_color);
         CU_add_test(suite, "should_apply_R_g_a_u_r_color", should_apply_R_g_a_u_r_color);
