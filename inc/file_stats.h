@@ -19,7 +19,6 @@ typedef enum e_symlink_policy
 } t_symlink_policy;
 
 t_file_stats *file_stats_retrieve(const char *path, t_symlink_policy links, t_metadata_level level);
-void file_stats_copy_identities(t_file_stats *stats);
 long file_stats_get_blocks(const t_file_stats *stats);
 t_permissions file_stats_get_permissions(const t_file_stats *stats);
 int file_stats_is_valid(const t_file_stats *stats);

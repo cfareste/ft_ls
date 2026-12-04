@@ -2,7 +2,6 @@
 #include "parsed_arguments.h"
 #include "file_entry_array.h"
 #include "application.h"
-#include "identity.h"
 #include "path_builder.h"
 #include "renderer.h"
 #include "scanner.h"
@@ -53,7 +52,7 @@ static void include_directory_operand_widths(const t_parsed_arguments *parsed_ar
 static void process_non_directory_file_operands(const t_parsed_arguments *parsed_arguments, const t_render_context *render_context)
 {
     t_file_entry_array *entries = create_non_directory_entry_array(parsed_arguments);
-
+t
     include_directory_operand_widths(parsed_arguments, entries);
     render_entries(render_context, entries);
 
@@ -153,7 +152,6 @@ static void destroy_context(t_application_context *context)
 
 static t_ft_ls_error_code clean_exit(t_ft_ls_error_code error_code)
 {
-    identity_clear();
     if (ft_output_flush() < 0)
         return FT_LS_APPLICATION_MAJOR_ERROR;
     return error_code;

@@ -22,7 +22,6 @@
 struct s_file_stats
 {
     t_file_metadata metadata;
-    int owns_identities;
     int target_error;
 };
 
@@ -254,18 +253,6 @@ t_file_stats *file_stats_retrieve(const char *path, const t_symlink_policy links
     return stats;
 }
 
-void file_stats_copy_identities(t_file_stats *stats)
-{
-    if (stats == NULL || stats->owns_identities)
-        return;
-    if (stats->metadata.author == NULL && stats->metadata.group == NULL)
-        return;
-
-    stats->metadata.author = ft_safe_strdup(stats->metadata.author);
-    stats->metadata.group = ft_safe_strdup(stats->metadata.group);
-    stats->owns_identities = 1;
-}
-
 blkcnt_t file_stats_get_blocks(const t_file_stats *stats)
 {
     if (stats == NULL)
@@ -394,11 +381,6 @@ void file_stats_destroy(t_file_stats **stats)
     if (stats == NULL || *stats == NULL)
         return ;
 
-    if ((*stats)->owns_identities)
-    {
-        free((void *)(*stats)->metadata.author);
-        free((void *)(*stats)->metadata.group);
-    }
     free((void *)(*stats)->metadata.link_target);
     free(*stats);
     *stats = NULL;

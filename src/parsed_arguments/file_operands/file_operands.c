@@ -106,7 +106,6 @@ static void retrieve_operand_metadata(const t_file_operands *operands, const t_l
     {
         t_operand *operand = &operands->cli_operands[i];
         operand->stats = file_stats_retrieve(operand->name, links, level);
-        file_stats_copy_identities(operand->stats);
     }
 }
 

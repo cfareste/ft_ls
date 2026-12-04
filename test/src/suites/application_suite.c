@@ -22,6 +22,7 @@ static void test_teardown(void)
 {
     result_destroy(&parsed_arguments_result);
     parsed_arguments_destroy(&parsed_arguments);
+    identity_clear();
 }
 
 static void get_parsed_arguments_result(const int argc, const char **args)
@@ -6981,6 +6982,7 @@ static void should_limit_system_calls_to_the_requested_operation(void)
         CU_ASSERT_STRING_EQUAL(trace_finish(), cases[i].calls);
         parsed_arguments_destroy(&arguments);
         result_destroy(&result);
+        identity_clear();
     }
 }
 
@@ -6994,32 +6996,14 @@ static void should_keep_operand_identities_alive_after_application_run(void)
 
     vfs_mock_setup(tree);
     get_parsed_arguments_result(2, args);
-    identity_clear();
     CU_ASSERT_EQUAL(application_run(parsed_arguments_result), FT_LS_APPLICATION_SUCCESS);
 
     const t_file_operands *operands = parsed_arguments_get_operands(parsed_arguments);
     const t_operand file = file_operands_get_at(operands, OPERANDS_FILES, 0);
     CU_ASSERT_STRING_EQUAL(file_stats_get_author(file.stats), "alice");
     CU_ASSERT_STRING_EQUAL(file_stats_get_group(file.stats), "staff");
-}
-
-static void should_clear_cached_identities_after_rendering(void)
-{
-    const t_vfs_mock_entry tree[] = {
-        MOCK_FILE_WITH_STATS("file", MOCK_AUTHOR("alice"), MOCK_GROUP("staff")),
-        MOCK_NULL_TERMINATOR()
-    };
-    const char *args[] = { "-l", "file", NULL };
-
-    vfs_mock_setup(tree);
-    get_parsed_arguments_result(2, args);
-    CU_ASSERT_EQUAL(application_run(parsed_arguments_result), FT_LS_APPLICATION_SUCCESS);
-
-    trace_start();
-    identity_get_author(1000);
-    identity_get_group(50);
-    CU_ASSERT_STRING_EQUAL(trace_finish(), "getpwuid \ngetgrgid \n");
-    identity_clear();
+    CU_ASSERT_PTR_EQUAL(file_stats_get_author(file.stats), identity_get_author(1000));
+    CU_ASSERT_PTR_EQUAL(file_stats_get_group(file.stats), identity_get_group(50));
 }
 
 void register_application_suite(void)
@@ -7030,7 +7014,6 @@ void register_application_suite(void)
     {
         CU_add_test(suite, "lazy metadata on first long listing", should_retrieve_only_metadata_needed_for_long_rows);
         CU_add_test(suite, "calls required by each listing", should_limit_system_calls_to_the_requested_operation);
-        CU_add_test(suite, "clear cached identities after rendering", should_clear_cached_identities_after_rendering);
         CU_add_test(suite, "operand identities survive application_run", should_keep_operand_identities_alive_after_application_run);
         CU_add_test(suite, "should_apply_R_l_a_t_r_color", should_apply_R_l_a_t_r_color);
         CU_add_test(suite, "should_apply_R_g_a_u_r_color", should_apply_R_g_a_u_r_color);
