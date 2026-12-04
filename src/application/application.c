@@ -52,7 +52,7 @@ static void include_directory_operand_widths(const t_parsed_arguments *parsed_ar
 static void process_non_directory_file_operands(const t_parsed_arguments *parsed_arguments, const t_render_context *render_context)
 {
     t_file_entry_array *entries = create_non_directory_entry_array(parsed_arguments);
-t
+
     include_directory_operand_widths(parsed_arguments, entries);
     render_entries(render_context, entries);
 
