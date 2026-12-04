@@ -137,7 +137,7 @@ static void print_entries_in_columns(const t_parsed_arguments *parsed_arguments,
             const size_t file_index = get_entry_index(info, row, column);
             const t_file_entry *entry = file_entry_array_get_at(layout->entries, file_index);
 
-            render_colors_print_name(parsed_arguments, entry);
+            render_colors_print_name(parsed_arguments, entry, NAME_ONLY);
             if (column + 1 < columns_in_row)
                 render_padding(get_column_padding(info, column, entry));
         }

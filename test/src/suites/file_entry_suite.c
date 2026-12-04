@@ -14,9 +14,9 @@
 static t_file_entry *entry_sut;
 static t_file_entry_array *array_sut;
 
-static void replace_fixture_info(t_file_entry **entry, const t_file_info *info)
+static void replace_fixture_metadata(t_file_entry **entry, const t_file_metadata *metadata)
 {
-    t_file_entry *replacement = file_entry_create_with_info(file_entry_get_name(*entry), info);
+    t_file_entry *replacement = file_entry_create(file_entry_get_name(*entry), NULL, metadata);
     file_entry_set_link_target(replacement, file_entry_get_link_target(*entry));
     file_entry_destroy(entry);
     *entry = replacement;
@@ -26,7 +26,7 @@ static void test_setup(void)
 {
     reset_printing_buffer();
     vfs_mock_reset();
-    entry_sut = file_entry_create(DEFAULT_NAME);
+    entry_sut = file_entry_create(DEFAULT_NAME, NULL, NULL);
     array_sut = file_entry_array_create();
 }
 
@@ -67,7 +67,7 @@ static void should_create_a_file_entry_from_stats(void)
     vfs_mock_setup(vfs);
     t_file_stats *stats = file_stats_retrieve("device", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
-    t_file_entry *entry = file_entry_create_from_stats("entry", stats);
+    t_file_entry *entry = file_entry_create("entry", NULL, file_stats_get_metadata(stats));
     const t_date modification_date = file_entry_get_modification_date(entry);
     const t_date access_date = file_entry_get_access_date(entry);
     const t_device device = file_entry_get_device(entry);
@@ -105,7 +105,7 @@ static void should_copy_acl_type_from_stats_to_file_entry(void)
 
     vfs_mock_setup(vfs);
     t_file_stats *stats = file_stats_retrieve("file_with_acl", KEEP_SYMLINK, METADATA_WITH_OWNER);
-    t_file_entry *entry = file_entry_create_from_stats("file_with_acl", stats);
+    t_file_entry *entry = file_entry_create("file_with_acl", NULL, file_stats_get_metadata(stats));
 
     CU_ASSERT_EQUAL(file_stats_get_acl_type(stats), FILE_ACL_REAL);
     CU_ASSERT_EQUAL(file_entry_get_acl_type(entry), FILE_ACL_REAL);
@@ -129,7 +129,7 @@ static void should_set_optional_metadata_from_symlink_stats(void)
 
     vfs_mock_setup(vfs);
     stats = file_stats_retrieve("link", KEEP_SYMLINK, METADATA_WITH_OWNER);
-    entry = file_entry_create_from_stats("link", stats);
+    entry = file_entry_create("link", NULL, file_stats_get_metadata(stats));
 
     file_stats_destroy(&stats);
 
@@ -143,7 +143,7 @@ static void should_set_optional_metadata_from_symlink_stats(void)
 
 static void should_create_an_invalid_entry_when_stats_are_missing(void)
 {
-    t_file_entry *entry = file_entry_create_from_stats("missing", NULL);
+    t_file_entry *entry = file_entry_create("missing", NULL, NULL);
 
     CU_ASSERT_PTR_NOT_NULL_FATAL(entry);
     CU_ASSERT_FALSE(file_entry_is_valid(entry));
@@ -162,7 +162,7 @@ static void should_not_retrieve_the_link_target_when_creating_a_file_entry_from_
     vfs_mock_setup(vfs);
     t_file_stats *stats = file_stats_retrieve("link", KEEP_SYMLINK, METADATA_BASIC);
 
-    t_file_entry *entry = file_entry_create_from_stats("link", stats);
+    t_file_entry *entry = file_entry_create("link", NULL, file_stats_get_metadata(stats));
 
     CU_ASSERT_PTR_NOT_NULL(entry);
     CU_ASSERT_EQUAL(file_entry_get_type(entry), FILE_TYPE_SYMLINK);
@@ -195,7 +195,7 @@ static void should_track_real_acls_in_a_file_entry_array(void)
     for (size_t i = 0; i < ACL_TYPE_CASE_COUNT; i++)
     {
         t_file_stats *stats = file_stats_retrieve(paths[i], FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
-        t_file_entry *entry = file_entry_create_from_stats(paths[i], stats);
+        t_file_entry *entry = file_entry_create(paths[i], NULL, file_stats_get_metadata(stats));
 
         file_entry_array_push(array_sut, entry);
         file_stats_destroy(&stats);
@@ -206,14 +206,14 @@ static void should_track_real_acls_in_a_file_entry_array(void)
 
 static void should_fail_to_create_an_entry_if_a_NULL_file_name_is_passed(void)
 {
-    const t_file_entry *invalid = file_entry_create(NULL);
+    const t_file_entry *invalid = file_entry_create(NULL, NULL, NULL);
 
     CU_ASSERT_PTR_NULL(invalid);
 }
 
 static void should_fail_to_create_an_entry_if_an_empty_file_name_is_passed(void)
 {
-    const t_file_entry *invalid = file_entry_create("");
+    const t_file_entry *invalid = file_entry_create("", NULL, NULL);
 
     CU_ASSERT_PTR_NULL(invalid);
 }
@@ -227,8 +227,8 @@ static void should_destroy_file_entry_correctly(void)
 
 static void should_destroy_file_entry_array_correctly(void)
 {
-    file_entry_array_push(array_sut, file_entry_create("entry"));
-    file_entry_array_push(array_sut, file_entry_create("entry2"));
+    file_entry_array_push(array_sut, file_entry_create("entry", NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create("entry2", NULL, NULL));
 
     file_entry_array_destroy(&array_sut);
 
@@ -265,36 +265,31 @@ static void should_return_NULL_for_the_entry_name_if_a_NULL_entry_is_passed(void
     CU_ASSERT_PTR_NULL(entry_name);
 }
 
-static void should_return_the_entry_name_correctly(void)
+static void should_use_the_name_as_the_default_lookup_path(void)
 {
-    file_entry_set_name(entry_sut, "changed name");
-
-    const char *entry_name = file_entry_get_name(entry_sut);
-
-    CU_ASSERT_STRING_EQUAL(entry_name, "changed name");
+    CU_ASSERT_STRING_EQUAL(file_entry_get_path(entry_sut), DEFAULT_NAME);
+    CU_ASSERT_PTR_NULL(file_entry_get_path(NULL));
 }
 
-static void should_not_fail_setting_the_entry_name_if_a_NULL_file_entry_is_passed(void)
+static void should_keep_the_display_name_separate_from_the_lookup_path(void)
 {
-    file_entry_set_name(NULL, "name");
-}
+    char name[] = "link";
+    char path[] = "dir/link";
+    char target[] = "../file";
+    const t_file_metadata metadata = {
+        .type = FILE_TYPE_SYMLINK,
+        .link_target = target
+    };
+    t_file_entry *entry = file_entry_create(name, path, &metadata);
 
-static void should_not_set_the_entry_name_if_a_NULL_file_name_is_passed(void)
-{
-    file_entry_set_name(entry_sut, NULL);
-
-    const char *entry_name = file_entry_get_name(entry_sut);
-
-    CU_ASSERT_STRING_EQUAL(entry_name, DEFAULT_NAME);
-}
-
-static void should_not_set_the_entry_name_if_an_empty_file_name_is_passed(void)
-{
-    file_entry_set_name(entry_sut, "");
-
-    const char *entry_name = file_entry_get_name(entry_sut);
-
-    CU_ASSERT_STRING_EQUAL(entry_name, DEFAULT_NAME);
+    name[0] = 'x';
+    path[0] = 'x';
+    target[0] = 'x';
+    CU_ASSERT_STRING_EQUAL(file_entry_get_name(entry), "link");
+    CU_ASSERT_EQUAL(file_entry_get_name_length(entry), 4);
+    CU_ASSERT_STRING_EQUAL(file_entry_get_path(entry), "dir/link");
+    CU_ASSERT_STRING_EQUAL(file_entry_get_link_target(entry), "../file");
+    file_entry_destroy(&entry);
 }
 
 static void should_return_zero_blocks_when_a_NULL_entry_is_passed(void)
@@ -304,7 +299,7 @@ static void should_return_zero_blocks_when_a_NULL_entry_is_passed(void)
 
 static void should_return_the_entry_blocks_correctly(void)
 {
-    replace_fixture_info(&entry_sut, &(t_file_info){
+    replace_fixture_metadata(&entry_sut, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .blocks = 17
     });
 
@@ -320,7 +315,7 @@ static void should_return_the_entry_permissions_correctly(void)
 {
     const t_permissions permissions = PERM_OWNER_READ | PERM_GROUP_WRITE;
 
-    replace_fixture_info(&entry_sut, &(t_file_info){
+    replace_fixture_metadata(&entry_sut, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .permissions = permissions
     });
 
@@ -364,7 +359,7 @@ static void should_return_zero_link_count_when_a_NULL_entry_is_passed(void)
 
 static void should_return_the_entry_link_count_correctly(void)
 {
-    replace_fixture_info(&entry_sut, &(t_file_info){
+    replace_fixture_metadata(&entry_sut, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .link_count = 17
     });
 
@@ -378,7 +373,7 @@ static void should_return_NULL_for_the_entry_author_if_a_NULL_entry_is_passed(vo
 
 static void should_return_the_entry_author_correctly(void)
 {
-    replace_fixture_info(&entry_sut, &(t_file_info){
+    replace_fixture_metadata(&entry_sut, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .author = "alice"
     });
 
@@ -392,7 +387,7 @@ static void should_return_NULL_for_the_entry_group_if_a_NULL_entry_is_passed(voi
 
 static void should_return_the_entry_group_correctly(void)
 {
-    replace_fixture_info(&entry_sut, &(t_file_info){
+    replace_fixture_metadata(&entry_sut, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .group = "developers"
     });
 
@@ -406,7 +401,7 @@ static void should_return_zero_size_when_a_NULL_entry_is_passed(void)
 
 static void should_return_the_entry_size_correctly(void)
 {
-    replace_fixture_info(&entry_sut, &(t_file_info){
+    replace_fixture_metadata(&entry_sut, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .size = 12345
     });
 
@@ -425,7 +420,7 @@ static void should_return_the_entry_device_correctly(void)
 {
     const t_device device = { .major = 12, .minor = 34 };
 
-    replace_fixture_info(&entry_sut, &(t_file_info){
+    replace_fixture_metadata(&entry_sut, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .device = device
     });
 
@@ -459,7 +454,7 @@ static void should_return_the_entry_modification_date_correctly(void)
         .timestamp = 1791814242
     };
 
-    replace_fixture_info(&entry_sut, &(t_file_info){
+    replace_fixture_metadata(&entry_sut, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .modification_date = modification_date
     });
 
@@ -535,13 +530,13 @@ static void should_return_zero_total_blocks_for_an_empty_array(void)
 
 static void should_return_the_sum_of_entry_blocks(void)
 {
-    t_file_entry *first_entry = file_entry_create_with_info("first", &(t_file_info){
+    t_file_entry *first_entry = file_entry_create("first", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .blocks = 5
     });
-    t_file_entry *second_entry = file_entry_create_with_info("second", &(t_file_info){
+    t_file_entry *second_entry = file_entry_create("second", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .blocks = 12
     });
-    t_file_entry *third_entry = file_entry_create_with_info("third", &(t_file_info){
+    t_file_entry *third_entry = file_entry_create("third", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .blocks = 3
     });
 
@@ -564,13 +559,13 @@ static void should_return_zero_as_the_biggest_link_count_for_an_empty_array(void
 
 static void should_return_biggest_link_count_width(void)
 {
-    t_file_entry *first_entry = file_entry_create_with_info("first", &(t_file_info){
+    t_file_entry *first_entry = file_entry_create("first", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .link_count = 3
     });
-    t_file_entry *second_entry = file_entry_create_with_info("second", &(t_file_info){
+    t_file_entry *second_entry = file_entry_create("second", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .link_count = 10
     });
-    t_file_entry *third_entry = file_entry_create_with_info("third", &(t_file_info){
+    t_file_entry *third_entry = file_entry_create("third", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .link_count = 5
     });
 
@@ -603,13 +598,13 @@ static void should_return_zero_group_width_for_an_empty_array(void)
 
 static void should_return_biggest_author_width(void)
 {
-    t_file_entry *first_entry = file_entry_create_with_info("first", &(t_file_info){
+    t_file_entry *first_entry = file_entry_create("first", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .author = "alice"
     });
-    t_file_entry *second_entry = file_entry_create_with_info("second", &(t_file_info){
+    t_file_entry *second_entry = file_entry_create("second", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .author = "longer-author"
     });
-    t_file_entry *third_entry = file_entry_create_with_info("third", &(t_file_info){
+    t_file_entry *third_entry = file_entry_create("third", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .author = "bob"
     });
 
@@ -622,13 +617,13 @@ static void should_return_biggest_author_width(void)
 
 static void should_return_biggest_group_width(void)
 {
-    t_file_entry *first_entry = file_entry_create_with_info("first", &(t_file_info){
+    t_file_entry *first_entry = file_entry_create("first", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .group = "staff"
     });
-    t_file_entry *second_entry = file_entry_create_with_info("second", &(t_file_info){
+    t_file_entry *second_entry = file_entry_create("second", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .group = "dev"
     });
-    t_file_entry *third_entry = file_entry_create_with_info("third", &(t_file_info){
+    t_file_entry *third_entry = file_entry_create("third", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .group = "longer-group"
     });
 
@@ -661,13 +656,13 @@ static void should_return_zero_biggest_device_width_for_an_empty_array(void)
 
 static void should_return_biggest_size_width(void)
 {
-    t_file_entry *first_entry = file_entry_create_with_info("first", &(t_file_info){
+    t_file_entry *first_entry = file_entry_create("first", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .size = 12
     });
-    t_file_entry *second_entry = file_entry_create_with_info("second", &(t_file_info){
+    t_file_entry *second_entry = file_entry_create("second", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .size = 1024
     });
-    t_file_entry *third_entry = file_entry_create_with_info("third", &(t_file_info){
+    t_file_entry *third_entry = file_entry_create("third", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .size = 512
     });
 
@@ -680,10 +675,10 @@ static void should_return_biggest_size_width(void)
 
 static void should_return_biggest_device_width(void)
 {
-    t_file_entry *first_entry = file_entry_create_with_info("first", &(t_file_info){
+    t_file_entry *first_entry = file_entry_create("first", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .device = (t_device){ .major = 3, .minor = 4 }
     });
-    t_file_entry *second_entry = file_entry_create_with_info("second", &(t_file_info){
+    t_file_entry *second_entry = file_entry_create("second", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .device = (t_device){ .major = 1, .minor = 12 }
     });
 
@@ -711,7 +706,7 @@ static void should_widen_columns_without_adding_an_entry_or_blocks(void)
     };
     vfs_mock_setup(vfs);
     t_file_stats *stats = file_stats_retrieve("directory", KEEP_SYMLINK, METADATA_WITHOUT_OWNER);
-    t_file_entry *entry = file_entry_create_with_info("file", &(t_file_info){
+    t_file_entry *entry = file_entry_create("file", NULL, &(t_file_metadata){
         .type = FILE_TYPE_UNKNOWN, .blocks = 4
     });
     file_entry_set_type(entry, FILE_TYPE_REGULAR);
@@ -742,17 +737,17 @@ static void should_return_one_as_biggest_date_width_for_an_empty_array(void)
 
 static void should_return_one_as_biggest_date_width_when_all_entries_are_unknown(void)
 {
-    file_entry_array_push(array_sut, file_entry_create("failed"));
+    file_entry_array_push(array_sut, file_entry_create("failed", NULL, NULL));
 
     CU_ASSERT_EQUAL(file_entry_array_get_widths(array_sut).date, 1);
 }
 
 static void should_return_twelve_as_biggest_date_width_when_a_valid_entry_is_added(void)
 {
-    t_file_entry *valid_entry = file_entry_create("valid");
+    t_file_entry *valid_entry = file_entry_create("valid", NULL, NULL);
 
     file_entry_set_type(valid_entry, FILE_TYPE_REGULAR);
-    file_entry_array_push(array_sut, file_entry_create("failed"));
+    file_entry_array_push(array_sut, file_entry_create("failed", NULL, NULL));
     file_entry_array_push(array_sut, valid_entry);
 
     CU_ASSERT_EQUAL(file_entry_array_get_widths(array_sut).date, 12);
@@ -760,8 +755,8 @@ static void should_return_twelve_as_biggest_date_width_when_a_valid_entry_is_add
 
 static void should_return_the_correct_length(void)
 {
-    file_entry_array_push(array_sut, file_entry_create(DEFAULT_NAME));
-    file_entry_array_push(array_sut, file_entry_create(DEFAULT_NAME));
+    file_entry_array_push(array_sut, file_entry_create(DEFAULT_NAME, NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create(DEFAULT_NAME, NULL, NULL));
 
     CU_ASSERT_EQUAL(file_entry_array_get_length(array_sut), 2);
 }
@@ -775,9 +770,9 @@ static void should_return_NULL_for_an_entry_if_a_NULL_array_is_passed(void)
 
 static void should_return_NULL_for_an_entry_if_an_out_of_bounds_index_is_specified(void)
 {
-    file_entry_array_push(array_sut, file_entry_create("entry 0"));
-    file_entry_array_push(array_sut, file_entry_create("entry 1"));
-    file_entry_array_push(array_sut, file_entry_create("entry 2"));
+    file_entry_array_push(array_sut, file_entry_create("entry 0", NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create("entry 1", NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create("entry 2", NULL, NULL));
 
     CU_ASSERT_PTR_NULL(file_entry_array_get_at(array_sut, 3));
     CU_ASSERT_PTR_NULL(file_entry_array_get_at(array_sut, 17));
@@ -786,10 +781,10 @@ static void should_return_NULL_for_an_entry_if_an_out_of_bounds_index_is_specifi
 
 static void should_return_the_entry_at_the_specified_index(void)
 {
-    file_entry_array_push(array_sut, file_entry_create("entry 0"));
-    file_entry_array_push(array_sut, file_entry_create("entry 1"));
-    file_entry_array_push(array_sut, file_entry_create("entry 2"));
-    file_entry_array_push(array_sut, file_entry_create("entry 3"));
+    file_entry_array_push(array_sut, file_entry_create("entry 0", NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create("entry 1", NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create("entry 2", NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create("entry 3", NULL, NULL));
 
     const t_file_entry *first_entry = file_entry_array_get_at(array_sut, 0);
     const t_file_entry *second_entry = file_entry_array_get_at(array_sut, 1);
@@ -820,7 +815,7 @@ static void should_push_correctly_an_specified_entry(void)
 {
     for (unsigned int i = 0; i < 10; i++)
     {
-        file_entry_array_push(array_sut, file_entry_create("entry"));
+        file_entry_array_push(array_sut, file_entry_create("entry", NULL, NULL));
     }
 
     unsigned int i = 0;
@@ -839,14 +834,14 @@ static void should_not_fail_when_sorting_a_NULL_file_entry_array(void)
 static void should_sort_the_file_operands_by_entry_name(void)
 {
     const char *entry_names[] = { "2file", ".hiddir", "_file", "dir", "FILE", "zfile", "zzfile", "zz", NULL };
-    file_entry_array_push(array_sut, file_entry_create(entry_names[0]));
-    file_entry_array_push(array_sut, file_entry_create(entry_names[1]));
-    file_entry_array_push(array_sut, file_entry_create(entry_names[2]));
-    file_entry_array_push(array_sut, file_entry_create(entry_names[3]));
-    file_entry_array_push(array_sut, file_entry_create(entry_names[4]));
-    file_entry_array_push(array_sut, file_entry_create(entry_names[5]));
-    file_entry_array_push(array_sut, file_entry_create(entry_names[6]));
-    file_entry_array_push(array_sut, file_entry_create(entry_names[7]));
+    file_entry_array_push(array_sut, file_entry_create(entry_names[0], NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create(entry_names[1], NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create(entry_names[2], NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create(entry_names[3], NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create(entry_names[4], NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create(entry_names[5], NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create(entry_names[6], NULL, NULL));
+    file_entry_array_push(array_sut, file_entry_create(entry_names[7], NULL, NULL));
 
     file_entry_array_sort(array_sut, parsed_arguments_get_sort_policy(NULL));
     const t_file_entry *first_entry = file_entry_array_get_at(array_sut, 0);
@@ -885,7 +880,7 @@ static void should_sort_directory_entries_by_modification_time_with_ascii_name_t
 
     for (unsigned int i = 0; i < 4; i++)
     {
-        t_file_entry *entry = file_entry_create_with_info(entry_names[i], &(t_file_info){
+        t_file_entry *entry = file_entry_create(entry_names[i], NULL, &(t_file_metadata){
             .type = FILE_TYPE_UNKNOWN, .modification_date = date_from_time(modification_times[i])
         });
         file_entry_array_push(array_sut, entry);
@@ -920,7 +915,7 @@ static void should_preserve_directory_entry_order_when_U_option_is_active(void)
 
     for (unsigned int i = 0; i < 3; i++)
     {
-        t_file_entry *entry = file_entry_create_with_info(entry_names[i], &(t_file_info){
+        t_file_entry *entry = file_entry_create(entry_names[i], NULL, &(t_file_metadata){
             .type = FILE_TYPE_UNKNOWN, .modification_date = date_from_time(modification_times[i])
         });
         file_entry_array_push(array_sut, entry);
@@ -950,7 +945,7 @@ static void should_sort_entries_by_access_time_and_break_exact_ties_by_name(void
     for (unsigned int i = 0; i < 3; i++)
     {
         t_file_stats *stats = file_stats_retrieve(names[i], KEEP_SYMLINK, METADATA_BASIC);
-        file_entry_array_push(array_sut, file_entry_create_from_stats(names[i], stats));
+        file_entry_array_push(array_sut, file_entry_create(names[i], NULL, file_stats_get_metadata(stats)));
         file_stats_destroy(&stats);
     }
 
@@ -1006,10 +1001,8 @@ void register_file_entry_suite(void)
         CU_add_test(suite, "should_not_fail_to_destroy_a_file_entry_array_when_a_null_pointer_is_passed", should_not_fail_to_destroy_a_file_entry_array_when_a_null_pointer_is_passed);
         CU_add_test(suite, "should_not_fail_to_destroy_a_file_entry_array_that_is_already_null", should_not_fail_to_destroy_a_file_entry_array_that_is_already_null);
         CU_add_test(suite, "should_return_NULL_for_the_entry_name_if_a_NULL_entry_is_passed", should_return_NULL_for_the_entry_name_if_a_NULL_entry_is_passed);
-        CU_add_test(suite, "should_return_the_entry_name_correctly", should_return_the_entry_name_correctly);
-        CU_add_test(suite, "should_not_fail_setting_the_entry_name_if_a_NULL_file_entry_is_passed", should_not_fail_setting_the_entry_name_if_a_NULL_file_entry_is_passed);
-        CU_add_test(suite, "should_not_set_the_entry_name_if_a_NULL_file_name_is_passed", should_not_set_the_entry_name_if_a_NULL_file_name_is_passed);
-        CU_add_test(suite, "should_not_set_the_entry_name_if_an_empty_file_name_is_passed", should_not_set_the_entry_name_if_an_empty_file_name_is_passed);
+        CU_add_test(suite, "default lookup path", should_use_the_name_as_the_default_lookup_path);
+        CU_add_test(suite, "independent name, lookup path and target", should_keep_the_display_name_separate_from_the_lookup_path);
         CU_add_test(suite, "should_return_zero_blocks_when_a_NULL_entry_is_passed", should_return_zero_blocks_when_a_NULL_entry_is_passed);
         CU_add_test(suite, "should_return_the_entry_blocks_correctly", should_return_the_entry_blocks_correctly);
         CU_add_test(suite, "should_return_no_permissions_when_a_NULL_entry_is_passed", should_return_no_permissions_when_a_NULL_entry_is_passed);

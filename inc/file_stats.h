@@ -1,6 +1,6 @@
 #pragma once
 
-#include "file_info.h"
+#include "file_metadata.h"
 
 typedef struct s_file_stats t_file_stats;
 
@@ -19,6 +19,7 @@ typedef enum e_symlink_policy
 } t_symlink_policy;
 
 t_file_stats *file_stats_retrieve(const char *path, t_symlink_policy links, t_metadata_level level);
+void file_stats_copy_identities(t_file_stats *stats);
 long file_stats_get_blocks(const t_file_stats *stats);
 t_permissions file_stats_get_permissions(const t_file_stats *stats);
 int file_stats_is_valid(const t_file_stats *stats);
@@ -35,4 +36,4 @@ const char *file_stats_get_link_target(const t_file_stats *stats);
 int file_stats_target_retrieval_failed(const t_file_stats *stats);
 void file_stats_report_target_error(const t_file_stats *stats, const char *path);
 void file_stats_destroy(t_file_stats **stats);
-const t_file_info *file_stats_get_info(const t_file_stats *stats);
+const t_file_metadata *file_stats_get_metadata(const t_file_stats *stats);

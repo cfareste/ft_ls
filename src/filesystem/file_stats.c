@@ -21,8 +21,8 @@
 
 struct s_file_stats
 {
-    t_file_info info;
-    char *target;
+    t_file_metadata metadata;
+    int owns_identities;
     int target_error;
 };
 
@@ -170,9 +170,9 @@ static t_file_acl_type get_file_acl_type(const char *path, const t_file_type typ
     return fallback;
 }
 
-static t_file_info create_file_info(const struct stat *stats)
+static t_file_metadata create_file_metadata(const struct stat *stats)
 {
-    t_file_info info = {
+    t_file_metadata metadata = {
         .blocks = stats->st_blocks,
         .permissions = get_file_permissions(stats->st_mode),
         .type = get_file_type(stats->st_mode),
@@ -191,52 +191,53 @@ static t_file_info create_file_info(const struct stat *stats)
 
     if (S_ISCHR(stats->st_mode) || S_ISBLK(stats->st_mode))
     {
-        info.device = (t_device){
+        metadata.device = (t_device){
             .major = major(stats->st_rdev),
             .minor = minor(stats->st_rdev)
         };
     }
-    return info;
+    return metadata;
 }
 
 static int retrieve_target_pointed_by_link(t_file_stats *stats, const char *path)
 {
     size_t target_buffer_size = DEFAULT_TARGET_BUFFER_SIZE;
-    stats->target = ft_safe_calloc(target_buffer_size + 1, sizeof(char));
+    char *target = ft_safe_calloc(target_buffer_size + 1, sizeof(char));
 
     while (target_buffer_size <= MAX_SAFE_TARGET_BUFFER_SIZE)
     {
-        const ssize_t target_length = readlink(path, stats->target, target_buffer_size);
+        const ssize_t target_length = readlink(path, target, target_buffer_size);
 
         if (target_length == -1)
         {
             const int error = errno;
-            free(stats->target);
-            stats->target = NULL;
+            free(target);
             return error;
         }
 
         if ((size_t)target_length < target_buffer_size)
+        {
+            stats->metadata.link_target = target;
             return 0;
+        }
 
         const size_t new_buffer_size = target_buffer_size * TARGET_BUFFER_GROWTH;
-        stats->target = ft_safe_realloc(stats->target, target_buffer_size + 1, new_buffer_size + 1);
+        target = ft_safe_realloc(target, target_buffer_size + 1, new_buffer_size + 1);
         target_buffer_size = new_buffer_size;
     }
 
-    free(stats->target);
-    stats->target = NULL;
+    free(target);
     return ENAMETOOLONG;
 }
 
 static void retrieve_optional_metadata(t_file_stats *stats, const char *path, const struct stat *raw, const t_metadata_level level)
 {
     if (level == METADATA_WITH_OWNER)
-        stats->info.author = identity_get_author(raw->st_uid);
-    stats->info.group = identity_get_group(raw->st_gid);
-    if (stats->info.type == FILE_TYPE_SYMLINK)
+        stats->metadata.author = identity_get_author(raw->st_uid);
+    stats->metadata.group = identity_get_group(raw->st_gid);
+    if (stats->metadata.type == FILE_TYPE_SYMLINK)
         stats->target_error = retrieve_target_pointed_by_link(stats, path);
-    stats->info.acl_type = get_file_acl_type(path, stats->info.type);
+    stats->metadata.acl_type = get_file_acl_type(path, stats->metadata.type);
 }
 
 t_file_stats *file_stats_retrieve(const char *path, const t_symlink_policy links, const t_metadata_level level)
@@ -247,10 +248,22 @@ t_file_stats *file_stats_retrieve(const char *path, const t_symlink_policy links
         return NULL;
 
     t_file_stats *stats = ft_safe_calloc(1, sizeof(t_file_stats));
-    stats->info = create_file_info(&raw);
+    stats->metadata = create_file_metadata(&raw);
     if (level != METADATA_BASIC)
         retrieve_optional_metadata(stats, path, &raw, level);
     return stats;
+}
+
+void file_stats_copy_identities(t_file_stats *stats)
+{
+    if (stats == NULL || stats->owns_identities)
+        return;
+    if (stats->metadata.author == NULL && stats->metadata.group == NULL)
+        return;
+
+    stats->metadata.author = ft_safe_strdup(stats->metadata.author);
+    stats->metadata.group = ft_safe_strdup(stats->metadata.group);
+    stats->owns_identities = 1;
 }
 
 blkcnt_t file_stats_get_blocks(const t_file_stats *stats)
@@ -258,7 +271,7 @@ blkcnt_t file_stats_get_blocks(const t_file_stats *stats)
     if (stats == NULL)
         return 0;
 
-    return stats->info.blocks;
+    return stats->metadata.blocks;
 }
 
 t_permissions file_stats_get_permissions(const t_file_stats *stats)
@@ -266,7 +279,7 @@ t_permissions file_stats_get_permissions(const t_file_stats *stats)
     if (stats == NULL)
         return PERM_NONE;
 
-    return stats->info.permissions;
+    return stats->metadata.permissions;
 }
 
 t_file_type file_stats_get_type(const t_file_stats *stats)
@@ -274,12 +287,12 @@ t_file_type file_stats_get_type(const t_file_stats *stats)
     if (stats == NULL)
         return FILE_TYPE_UNKNOWN;
 
-    return stats->info.type;
+    return stats->metadata.type;
 }
 
 int file_stats_is_valid(const t_file_stats *stats)
 {
-    return file_info_is_valid(file_stats_get_info(stats));
+    return file_metadata_is_valid(file_stats_get_metadata(stats));
 }
 
 t_file_acl_type file_stats_get_acl_type(const t_file_stats *stats)
@@ -287,7 +300,7 @@ t_file_acl_type file_stats_get_acl_type(const t_file_stats *stats)
     if (stats == NULL)
         return FILE_ACL_UNKNOWN;
 
-    return stats->info.acl_type;
+    return stats->metadata.acl_type;
 }
 
 nlink_t file_stats_get_link_count(const t_file_stats *stats)
@@ -295,7 +308,7 @@ nlink_t file_stats_get_link_count(const t_file_stats *stats)
     if (stats == NULL)
         return 0;
 
-    return stats->info.link_count;
+    return stats->metadata.link_count;
 }
 
 const char *file_stats_get_author(const t_file_stats *stats)
@@ -303,7 +316,7 @@ const char *file_stats_get_author(const t_file_stats *stats)
     if (stats == NULL)
         return NULL;
 
-    return stats->info.author;
+    return stats->metadata.author;
 }
 
 const char *file_stats_get_group(const t_file_stats *stats)
@@ -311,7 +324,7 @@ const char *file_stats_get_group(const t_file_stats *stats)
     if (stats == NULL)
         return NULL;
 
-    return stats->info.group;
+    return stats->metadata.group;
 }
 
 off_t file_stats_get_size(const t_file_stats *stats)
@@ -319,7 +332,7 @@ off_t file_stats_get_size(const t_file_stats *stats)
     if (stats == NULL)
         return 0;
 
-    return stats->info.size;
+    return stats->metadata.size;
 }
 
 t_device file_stats_get_device(const t_file_stats *stats)
@@ -327,7 +340,7 @@ t_device file_stats_get_device(const t_file_stats *stats)
     if (stats == NULL)
         return (t_device){0};
 
-    return stats->info.device;
+    return stats->metadata.device;
 }
 
 t_date file_stats_get_modification_date(const t_file_stats *stats)
@@ -335,7 +348,7 @@ t_date file_stats_get_modification_date(const t_file_stats *stats)
     if (stats == NULL)
         return date_empty();
 
-    return stats->info.modification_date;
+    return stats->metadata.modification_date;
 }
 
 t_date file_stats_get_access_date(const t_file_stats *stats)
@@ -343,7 +356,7 @@ t_date file_stats_get_access_date(const t_file_stats *stats)
     if (stats == NULL)
         return date_empty();
 
-    return stats->info.access_date;
+    return stats->metadata.access_date;
 }
 
 const char *file_stats_get_link_target(const t_file_stats *stats)
@@ -351,7 +364,7 @@ const char *file_stats_get_link_target(const t_file_stats *stats)
     if (stats == NULL)
         return NULL;
 
-    return stats->target;
+    return stats->metadata.link_target;
 }
 
 int file_stats_target_retrieval_failed(const t_file_stats *stats)
@@ -368,12 +381,12 @@ void file_stats_report_target_error(const t_file_stats *stats, const char *path)
     report_read_symbolic_link_error(path);
 }
 
-const t_file_info *file_stats_get_info(const t_file_stats *stats)
+const t_file_metadata *file_stats_get_metadata(const t_file_stats *stats)
 {
     if (stats == NULL)
         return NULL;
 
-    return &stats->info;
+    return &stats->metadata;
 }
 
 void file_stats_destroy(t_file_stats **stats)
@@ -381,7 +394,12 @@ void file_stats_destroy(t_file_stats **stats)
     if (stats == NULL || *stats == NULL)
         return ;
 
-    free((*stats)->target);
+    if ((*stats)->owns_identities)
+    {
+        free((void *)(*stats)->metadata.author);
+        free((void *)(*stats)->metadata.group);
+    }
+    free((void *)(*stats)->metadata.link_target);
     free(*stats);
     *stats = NULL;
 }

@@ -84,8 +84,11 @@ static const char *get_extension_color(const char *name, const size_t name_lengt
     {
         const t_extension_color *extension = &extensions[i];
 
-        if (name_length >= extension->length
-            && ft_memcmp(name + name_length - extension->length, extension->suffix, extension->length) == 0)
+        if (name_length < extension->length)
+            continue;
+
+        const char *name_suffix = name + name_length - extension->length;
+        if (ft_are_string_equals(name_suffix, extension->suffix))
             return extension->color;
     }
 
@@ -115,21 +118,16 @@ static const char *get_directory_color(const t_permissions permissions)
     return sticky ? COLOR_STICKY : COLOR_DIRECTORY;
 }
 
-static const char *get_file_color(const char *name, const size_t length, const t_file_type type, const t_permissions permissions)
+static const char *get_file_color(const char *name, const size_t length, const t_file_metadata *metadata)
 {
-    if (type == FILE_TYPE_DIRECTORY)
-        return get_directory_color(permissions);
-    if (type == FILE_TYPE_REGULAR)
-        return get_regular_file_color(name, length, permissions);
-    if ((unsigned)type >= FILE_TYPE_COLOR_COUNT)
+    if (metadata->type == FILE_TYPE_DIRECTORY)
+        return get_directory_color(metadata->permissions);
+    if (metadata->type == FILE_TYPE_REGULAR)
+        return get_regular_file_color(name, length, metadata->permissions);
+    if ((unsigned)metadata->type >= FILE_TYPE_COLOR_COUNT)
         return COLOR_NORMAL;
 
-    return colors[type];
-}
-
-static const char *get_stats_color(const char *name, const t_file_stats *stats)
-{
-    return get_file_color(name, ft_strlen(name), file_stats_get_type(stats), file_stats_get_permissions(stats));
+    return colors[metadata->type];
 }
 
 static void print_colored_text(const char *text, const char *color)
@@ -143,67 +141,54 @@ static void print_colored_text(const char *text, const char *color)
     ft_printf("%s%s%s", color, text, COLOR_RESET);
 }
 
-static t_file_stats *get_link_target_stats(const t_file_entry *entry)
+static void print_link_target(const char *target, const t_file_stats *stats, const int use_color)
 {
-    return file_stats_retrieve(file_entry_get_path(entry), FOLLOW_TARGET_SILENTLY, METADATA_BASIC);
+    const char *color = COLOR_NORMAL;
+
+    if (use_color && stats == NULL)
+        color = COLOR_ORPHAN;
+    else if (use_color)
+        color = get_file_color(target, ft_strlen(target), file_stats_get_metadata(stats));
+
+    ft_printf(LINK_SEPARATOR);
+    print_colored_text(target, color);
 }
 
-static const char *get_entry_color(const t_file_entry *entry, t_file_stats **target_stats)
+static void print_symlink(const t_file_entry *entry, const int use_color, const t_name_color_format format)
 {
-    if (file_entry_get_type(entry) != FILE_TYPE_SYMLINK)
-        return get_file_color(
-            file_entry_get_name(entry),
-            file_entry_get_name_length(entry),
-            file_entry_get_type(entry),
-            file_entry_get_permissions(entry));
-
-    *target_stats = get_link_target_stats(entry);
-    if (*target_stats == NULL)
-        return COLOR_ORPHAN;
-    return COLOR_SYMLINK;
-}
-
-void render_colors_print_name(const t_parsed_arguments *parsed_arguments, const t_file_entry *entry)
-{
-    if (entry == NULL)
-        return;
-    if (!parsed_arguments_should_color_files(parsed_arguments))
-    {
-        ft_printf("%s", file_entry_get_name(entry));
-        return;
-    }
-
     t_file_stats *target_stats = NULL;
-    const char *color = get_entry_color(entry, &target_stats);
-    print_colored_text(file_entry_get_name(entry), color);
+    const char *link_color = COLOR_NORMAL;
+
+    if (use_color)
+    {
+        target_stats = file_stats_retrieve(file_entry_get_path(entry), FOLLOW_TARGET_SILENTLY, METADATA_BASIC);
+        link_color = target_stats == NULL ? COLOR_ORPHAN : COLOR_SYMLINK;
+    }
+    print_colored_text(file_entry_get_name(entry), link_color);
+
+    const char *target = file_entry_get_link_target(entry);
+    if (format == NAME_WITH_LINK_TARGET && target != NULL)
+        print_link_target(target, target_stats, use_color);
+
     file_stats_destroy(&target_stats);
 }
 
-void render_colors_print_name_with_target(const t_parsed_arguments *parsed_arguments, const t_file_entry *entry)
+void render_colors_print_name(const t_parsed_arguments *arguments, const t_file_entry *entry, const t_name_color_format format)
 {
     if (entry == NULL)
         return;
+
+    const int use_color = parsed_arguments_should_color_files(arguments);
+    const t_file_metadata *metadata = file_entry_get_metadata(entry);
+    if (metadata->type == FILE_TYPE_SYMLINK)
+    {
+        print_symlink(entry, use_color, format);
+        return;
+    }
 
     const char *name = file_entry_get_name(entry);
-    const char *target = file_entry_get_link_target(entry);
-    if (!parsed_arguments_should_color_files(parsed_arguments))
-    {
-        ft_printf("%s", name);
-        if (target != NULL)
-            ft_printf(LINK_SEPARATOR "%s", target);
-        return;
-    }
-
-    t_file_stats *target_stats = NULL;
-    const char *entry_color = get_entry_color(entry, &target_stats);
-    print_colored_text(name, entry_color);
-    if (target != NULL)
-    {
-        ft_printf(LINK_SEPARATOR);
-        const char *target_color = COLOR_ORPHAN;
-        if (target_stats != NULL)
-            target_color = get_stats_color(target, target_stats);
-        print_colored_text(target, target_color);
-    }
-    file_stats_destroy(&target_stats);
+    const char *color = COLOR_NORMAL;
+    if (use_color)
+        color = get_file_color(name, file_entry_get_name_length(entry), metadata);
+    print_colored_text(name, color);
 }

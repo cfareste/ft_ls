@@ -19,7 +19,7 @@ void single_column_strategy(const t_parsed_arguments *parsed_arguments, const t_
     for (unsigned int i = 0; i < count; i++)
     {
         const t_file_entry *file_entry = file_entry_array_get_at(file_entry_array, i);
-        render_colors_print_name(parsed_arguments, file_entry);
+        render_colors_print_name(parsed_arguments, file_entry, NAME_ONLY);
         ft_printf("\n");
     }
 }

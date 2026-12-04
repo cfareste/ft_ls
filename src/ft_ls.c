@@ -1,5 +1,4 @@
 #include "parsed_arguments.h"
-#include "identity.h"
 #include "application.h"
 
 int	main(const int argc, const char **argv)
@@ -11,6 +10,5 @@ int	main(const int argc, const char **argv)
 
 	parsed_arguments_destroy(&parsed_arguments);
 	result_destroy(&parsing_arguments_result);
-	identity_clear();
 	return result;
 }

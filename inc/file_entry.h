@@ -5,16 +5,11 @@
 
 typedef struct s_file_entry t_file_entry;
 
-t_file_entry *file_entry_create_with_info(const char *name, const t_file_info *info);
-const t_file_info *file_entry_get_info(const t_file_entry *entry);
-t_file_entry *file_entry_create(const char *file_name);
-t_file_entry *file_entry_create_from_stats(const char *file_name, const t_file_stats *file_stats);
-const char *file_entry_get_name(const t_file_entry *file_entry);
-size_t file_entry_get_name_length(const t_file_entry *file_entry);
-void file_entry_set_name(t_file_entry *entry, const char *name);
-const char *file_entry_get_path(const t_file_entry *file_entry);
-void file_entry_set_path(t_file_entry *entry, const char *path);
-void file_entry_set_owned_path(t_file_entry *entry, char *path);
+t_file_entry *file_entry_create(const char *name, const char *lookup_path, const t_file_metadata *metadata);
+const t_file_metadata *file_entry_get_metadata(const t_file_entry *entry);
+const char *file_entry_get_name(const t_file_entry *entry);
+size_t file_entry_get_name_length(const t_file_entry *entry);
+const char *file_entry_get_path(const t_file_entry *entry);
 long file_entry_get_blocks(const t_file_entry *entry);
 t_permissions file_entry_get_permissions(const t_file_entry *entry);
 int file_entry_is_valid(const t_file_entry *entry);

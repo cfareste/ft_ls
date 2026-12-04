@@ -238,7 +238,7 @@ static void print_entry(const t_long_listing *listing, const t_file_entry *entry
     print_text_with_padding(file_entry_get_group(entry), widths.group);
     print_size(entry, widths);
     print_date(entry, listing->time_type);
-    render_colors_print_name_with_target(listing->arguments, entry);
+    render_colors_print_name(listing->arguments, entry, NAME_WITH_LINK_TARGET);
     ft_printf("\n");
 }
 

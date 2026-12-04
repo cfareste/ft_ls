@@ -41,7 +41,7 @@ typedef enum e_permissions
     PERM_STICKY = 1 << 11
 } t_permissions;
 
-typedef struct s_file_info
+typedef struct s_file_metadata
 {
     t_file_type type;
     t_permissions permissions;
@@ -54,6 +54,7 @@ typedef struct s_file_info
     long blocks;
     const char *author;
     const char *group;
-} t_file_info;
+    const char *link_target;
+} t_file_metadata;
 
-int file_info_is_valid(const t_file_info *info);
+int file_metadata_is_valid(const t_file_metadata *metadata);

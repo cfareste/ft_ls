@@ -44,7 +44,7 @@ static size_t get_text_width(const char *text)
     return ft_strlen(text);
 }
 
-static void update_array_metadata(t_file_entry_array *array, const t_file_info *entry)
+static void update_array_metadata(t_file_entry_array *array, const t_file_metadata *entry)
 {
     if (entry->acl_type != FILE_ACL_NONE)
         array->has_acl = 1;
@@ -62,7 +62,7 @@ static void update_array_metadata(t_file_entry_array *array, const t_file_info *
         array->biggest_device_width = ft_max(array->biggest_device_width, device_width);
     }
 
-    if (file_info_is_valid(entry))
+    if (file_metadata_is_valid(entry))
         array->biggest_date_width = DATE_COLUMN_WIDTH;
 }
 
@@ -92,7 +92,7 @@ void file_entry_array_push(t_file_entry_array *array, t_file_entry *entry)
     if (array == NULL || entry == NULL)
         return;
 
-    const t_file_info *measurement = file_entry_get_info(entry);
+    const t_file_metadata *measurement = file_entry_get_metadata(entry);
 
     if (array->count >= array->max_capacity)
         increase_entries_capacity(array);
@@ -107,7 +107,7 @@ void file_entry_array_update_widths_from_stats(t_file_entry_array *array, const 
     if (array == NULL || array->count == 0 || stats == NULL)
         return;
 
-    update_array_metadata(array, file_stats_get_info(stats));
+    update_array_metadata(array, file_stats_get_metadata(stats));
 }
 
 unsigned int file_entry_array_get_length(const t_file_entry_array *file_entry_array)

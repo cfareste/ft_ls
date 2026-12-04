@@ -50,16 +50,6 @@ static t_file_stats *retrieve_entry_stats(t_scan_state *state, const char *path)
     return stats;
 }
 
-static t_file_entry *create_entry_from_metadata(t_scan_state *state, const char *name, const char *path)
-{
-    t_file_stats *stats = retrieve_entry_stats(state, path == NULL ? name : path);
-
-    t_file_entry *entry = file_entry_create_from_stats(name, stats);
-
-    file_stats_destroy(&stats);
-    return entry;
-}
-
 static int should_retrieve_entry_stats(const t_scanner_context *context, const t_file_type type)
 {
     return context->metadata_level != METADATA_BASIC
@@ -68,30 +58,41 @@ static int should_retrieve_entry_stats(const t_scanner_context *context, const t
             || (context->color_files && (type == FILE_TYPE_REGULAR || type == FILE_TYPE_DIRECTORY));
 }
 
-static int needs_full_path(const t_scan_state *state, const int should_retrieve_stats, const t_file_type type)
+static int needs_link_lookup(const t_scanner_context *context, const t_file_type type)
 {
-    if (state->is_current_directory)
-        return 0;
-
-    return should_retrieve_stats || (state->context->color_files && type == FILE_TYPE_SYMLINK);
+    return context->color_files && type == FILE_TYPE_SYMLINK;
 }
 
-static char *create_entry_path(const t_scan_state *state, const char *entry_name, const int should_retrieve_stats, const t_file_type type)
+static t_file_entry *create_entry(t_scan_state *state, const char *name, const t_file_type type)
 {
-    if (!needs_full_path(state, should_retrieve_stats, type))
-        return NULL;
+    const int needs_stats = should_retrieve_entry_stats(state->context, type);
+    const t_file_metadata directory_metadata = {
+        .type = type
+    };
+    const t_file_metadata *metadata = &directory_metadata;
+    t_file_stats *stats = NULL;
+    char *full_path = NULL;
 
-    return build_full_path_with_lengths(state->directory_path, state->directory_path_length, entry_name, ft_strlen(entry_name));
-}
+    if (!state->is_current_directory && (needs_stats || needs_link_lookup(state->context, type)))
+        full_path = build_full_path_with_lengths(state->directory_path, state->directory_path_length,
+            name, ft_strlen(name));
 
-static t_file_entry *create_entry(t_scan_state *state, const char *entry_name, const t_file_type type, const int should_retrieve_stats, const char *path)
-{
-    if (should_retrieve_stats)
-        return create_entry_from_metadata(state, entry_name, path);
+    if (needs_stats)
+    {
+        const char *path = name;
+        if (full_path != NULL)
+            path = full_path;
+        stats = retrieve_entry_stats(state, path);
+        metadata = file_stats_get_metadata(stats);
+    }
 
-    t_file_entry *entry = file_entry_create(entry_name);
-    file_entry_set_type(entry, type);
+    const char *link_path = NULL;
+    if (metadata != NULL && needs_link_lookup(state->context, metadata->type))
+        link_path = full_path;
+    t_file_entry *entry = file_entry_create(name, link_path, metadata);
 
+    file_stats_destroy(&stats);
+    free(full_path);
     return entry;
 }
 
@@ -100,18 +101,9 @@ static void append_entry(t_scan_state *state, const t_dir_entry *directory_entry
     if (should_skip_entry(state, directory_entry))
         return;
 
-    const char *entry_name = directory_get_entry_name(directory_entry);
+    const char *name = directory_get_entry_name(directory_entry);
     const t_file_type type = directory_get_entry_type(directory_entry);
-    const int should_retrieve_stats = should_retrieve_entry_stats(state->context, type);
-    char *path = create_entry_path(state, entry_name, should_retrieve_stats, type);
-    t_file_entry *entry = create_entry(state, entry_name, type, should_retrieve_stats, path);
-
-    if (state->context->color_files && file_entry_get_type(entry) == FILE_TYPE_SYMLINK)
-        file_entry_set_owned_path(entry, path);
-    else
-        free(path);
-
-    file_entry_array_push(entries, entry);
+    file_entry_array_push(entries, create_entry(state, name, type));
 }
 
 static void scan_directory_entries(t_scan_state *state, t_file_entry_array *entries)

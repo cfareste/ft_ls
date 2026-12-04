@@ -2,6 +2,7 @@
 #include "parsed_arguments.h"
 #include "file_entry_array.h"
 #include "application.h"
+#include "identity.h"
 #include "path_builder.h"
 #include "renderer.h"
 #include "scanner.h"
@@ -26,7 +27,7 @@ static t_file_entry_array *create_non_directory_entry_array(const t_parsed_argum
     for (size_t i = 0; i < count; i++)
     {
         const t_operand item = file_operands_get_at(operands, OPERANDS_FILES, i);
-        t_file_entry *entry = file_entry_create_from_stats(item.name, item.stats);
+        t_file_entry *entry = file_entry_create(item.name, NULL, file_stats_get_metadata(item.stats));
         file_entry_array_push(entries, entry);
     }
 
@@ -150,19 +151,25 @@ static void destroy_context(t_application_context *context)
     scanner_context_destroy(&context->scanner_context);
 }
 
+static t_ft_ls_error_code clean_exit(t_ft_ls_error_code error_code)
+{
+    identity_clear();
+    if (ft_output_flush() < 0)
+        return FT_LS_APPLICATION_MAJOR_ERROR;
+    return error_code;
+}
+
 t_ft_ls_error_code application_run(const t_result *parsing_arguments_result)
 {
     const t_parsed_arguments *parsed_arguments = result_get_value(parsing_arguments_result);
     if (parsed_arguments == NULL)
-        return FT_LS_APPLICATION_MAJOR_ERROR;
+        return clean_exit(FT_LS_APPLICATION_MAJOR_ERROR);
 
     t_application_context context = create_context(parsed_arguments, parsing_arguments_result);
-
     ft_output_enable_buffering();
+
     process_file_operands(&context);
 
     destroy_context(&context);
-    if (ft_output_flush() < 0)
-        return FT_LS_APPLICATION_MAJOR_ERROR;
-    return context.error_code;
+    return clean_exit(context.error_code);
 }
