@@ -37,7 +37,10 @@ const char *trace_finish(void)
 time_t time_mock(time_t *out)
 {
     trace_call("time", NULL);
-    return time(out);
+    const time_t now = vfs_mock_make_timestamp(1, 7, 2026, 12, 0, 0) + 180 * 24 * 60 * 60;
+    if (out != NULL)
+        *out = now;
+    return now;
 }
 
 char *ctime_mock(const time_t *timestamp)

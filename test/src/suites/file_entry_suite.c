@@ -975,12 +975,64 @@ static void should_track_validity_as_the_entry_type_changes(void)
     CU_ASSERT_FALSE(file_entry_is_valid(entry_sut));
 }
 
+static void should_return_neutral_metadata_for_a_missing_entry(void)
+{
+    CU_ASSERT_EQUAL(file_entry_get_name_length(NULL), 0);
+    CU_ASSERT_EQUAL(file_entry_get_acl_type(NULL), FILE_ACL_UNKNOWN);
+    CU_ASSERT_EQUAL(file_entry_get_access_date(NULL).timestamp, 0);
+    CU_ASSERT_FALSE(file_entry_can_be_recursed(NULL));
+}
+
+static void should_replace_a_link_target_independently_of_the_callers_buffer(void)
+{
+    char replacement[] = "new";
+    file_entry_set_type(entry_sut, FILE_TYPE_SYMLINK);
+    file_entry_set_link_target(entry_sut, "old");
+    file_entry_set_link_target(entry_sut, replacement);
+    replacement[0] = 'X';
+    CU_ASSERT_STRING_EQUAL(file_entry_get_link_target(entry_sut), "new");
+}
+
+static void should_include_operand_widths_without_counting_the_operand_as_a_row(void)
+{
+    const t_vfs_mock_entry tree[] = {
+        MOCK_DIR_WITH_STATS("dir", NULL, MOCK_BLOCKS(100), MOCK_SIZE(12345),
+            MOCK_HARDLINK_COUNT(12), MOCK_AUTHOR("alice"), MOCK_GROUP("staff"),
+            .xattrs = MOCK_REAL_ACL_XATTRS),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(tree);
+    t_file_stats *stats = file_stats_retrieve("dir", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    CU_ASSERT_PTR_NOT_NULL_FATAL(stats);
+    file_entry_array_update_widths_from_stats(NULL, stats);
+    file_entry_array_update_widths_from_stats(array_sut, stats);
+    file_entry_array_push(array_sut, file_entry_create("file", NULL,
+        &(t_file_metadata){ .type = FILE_TYPE_REGULAR, .blocks = 3, .size = 1 }));
+    CU_ASSERT_EQUAL(file_entry_array_get_widths(array_sut).size, 1);
+    CU_ASSERT_FALSE(file_entry_array_has_acl(array_sut));
+
+    file_entry_array_update_widths_from_stats(array_sut, stats);
+    file_entry_array_update_widths_from_stats(array_sut, NULL);
+    file_stats_destroy(&stats);
+    const t_listing_widths widths = file_entry_array_get_widths(array_sut);
+    CU_ASSERT_EQUAL(widths.links, 2);
+    CU_ASSERT_EQUAL(widths.size, 5);
+    CU_ASSERT_EQUAL(widths.author, 5);
+    CU_ASSERT_EQUAL(widths.group, 5);
+    CU_ASSERT_TRUE(file_entry_array_has_acl(array_sut));
+    CU_ASSERT_EQUAL(file_entry_array_get_length(array_sut), 1);
+    CU_ASSERT_EQUAL(file_entry_array_get_total_blocks(array_sut), 3);
+}
+
 void register_file_entry_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, test_setup, test_teardown);
 
     if (suite != NULL)
     {
+        CU_add_test(suite, "return neutral metadata for a missing entry", should_return_neutral_metadata_for_a_missing_entry);
+        CU_add_test(suite, "replace a link target independently of the callers buffer", should_replace_a_link_target_independently_of_the_callers_buffer);
+        CU_add_test(suite, "include operand widths without counting the operand as a row", should_include_operand_widths_without_counting_the_operand_as_a_row);
         CU_add_test(suite, "should_sort_entries_by_access_time_and_break_exact_ties_by_name", should_sort_entries_by_access_time_and_break_exact_ties_by_name);
         CU_add_test(suite, "should_preserve_directory_entry_order_when_U_option_is_active", should_preserve_directory_entry_order_when_U_option_is_active);
         CU_add_test(suite, "entry validity follows its type", should_track_validity_as_the_entry_type_changes);

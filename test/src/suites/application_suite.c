@@ -7006,12 +7006,41 @@ static void should_keep_operand_identities_alive_after_application_run(void)
     CU_ASSERT_PTR_EQUAL(file_stats_get_group(file.stats), identity_get_group(50));
 }
 
+static void should_return_a_major_error_if_the_listing_cannot_be_written(void)
+{
+    const t_vfs_mock_entry tree[] = { MOCK_FILE("file"), MOCK_NULL_TERMINATOR() };
+    vfs_mock_setup(tree);
+    get_parsed_arguments_result(1, (const char *[]){ "file", NULL });
+    CU_ASSERT_TRUE(result_has_succeed(parsed_arguments_result));
+    fail_output_flush();
+
+    CU_ASSERT_EQUAL(application_run(parsed_arguments_result), FT_LS_APPLICATION_MAJOR_ERROR);
+}
+
+static void should_color_nested_links_using_their_directory_even_with_a_matching_operand_name(void)
+{
+    const t_vfs_mock_entry tree[] = {
+        MOCK_DIR("dir", "link"),
+        MOCK_SYMLINK("dir/link", "target"),
+        MOCK_FILE("target"),
+        MOCK_BROKEN_LINK("link"),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(tree);
+    get_parsed_arguments_result(3, (const char *[]){ "--color", "link", "dir", NULL });
+
+    assert_application_succeeded_with_output(application_run(parsed_arguments_result),
+        "\033[40;31;01mlink\033[0m\n\ndir:\n\033[01;36mlink\033[0m\n");
+}
+
 void register_application_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, test_setup, test_teardown);
 
     if (suite != NULL)
     {
+        CU_add_test(suite, "color nested links using their directory even with a matching operand name", should_color_nested_links_using_their_directory_even_with_a_matching_operand_name);
+        CU_add_test(suite, "return a major error if the listing cannot be written", should_return_a_major_error_if_the_listing_cannot_be_written);
         CU_add_test(suite, "lazy metadata on first long listing", should_retrieve_only_metadata_needed_for_long_rows);
         CU_add_test(suite, "calls required by each listing", should_limit_system_calls_to_the_requested_operation);
         CU_add_test(suite, "operand identities survive application_run", should_keep_operand_identities_alive_after_application_run);

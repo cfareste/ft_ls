@@ -66,7 +66,7 @@ static void should_detect_default_posix_acl_and_probe_selinux_when_xattrs_are_un
 {
     const t_vfs_mock_entry vfs[] = {
         MOCK_DIR_DEFAULT_ACL("default_acl"),
-        MOCK_FILE("default_acl_on_file"),
+        MOCK_FILE_WITH_STATS("default_acl_on_file", .xattrs = MOCK_DEFAULT_ACL_XATTRS),
         MOCK_FILE_UNSUPPORTED_WITH_SELINUX_ACL("unsupported_posix_with_selinux"),
         MOCK_NULL_TERMINATOR()
     };
@@ -673,6 +673,8 @@ static void should_return_true_for_target_retrieval_failed_if_readlink_fails(voi
 
     CU_ASSERT_PTR_NULL(file_stats_get_link_target(stats));
     CU_ASSERT_TRUE(file_stats_target_retrieval_failed(stats));
+    CU_ASSERT(verify_that_no_error_was_printed());
+    errno = ENOENT;
     file_stats_report_target_error(stats, "failingLink");
     CU_ASSERT(verify_that_the_error_printed_is(
         "ft_ls: cannot read symbolic link '%s': %s\n",
@@ -932,12 +934,68 @@ static void should_cache_colliding_identities_and_failed_acl_lookups(void)
     file_stats_destroy(&first);
 }
 
+static void should_distinguish_unrecognized_file_modes_from_missing_stats(void)
+{
+    const t_vfs_mock_entry tree[] = {
+        MOCK_ENTRY("unknown", 0644, NULL, NULL, NO_ERRORS),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(tree);
+    t_file_stats *stats = file_stats_retrieve("unknown", KEEP_SYMLINK, METADATA_BASIC);
+    CU_ASSERT_PTR_NOT_NULL(stats);
+    CU_ASSERT_EQUAL(file_stats_get_type(stats), FILE_TYPE_UNKNOWN);
+    CU_ASSERT_FALSE(file_stats_is_valid(stats));
+    CU_ASSERT(verify_that_no_error_was_printed());
+    file_stats_destroy(&stats);
+}
+
+static void should_return_neutral_metadata_for_missing_stats(void)
+{
+    CU_ASSERT_EQUAL(file_stats_get_acl_type(NULL), FILE_ACL_UNKNOWN);
+    CU_ASSERT_EQUAL(file_stats_get_access_date(NULL).timestamp, 0);
+    CU_ASSERT_FALSE(file_stats_is_valid(NULL));
+}
+
+static void should_prefer_a_directory_default_acl_over_selinux_after_denied_access_acl(void)
+{
+    const t_vfs_mock_xattr attributes[] = {
+        { .name = "system.posix_acl_access", .error = EACCES },
+        { .name = "system.posix_acl_default", .size = 1 },
+        { .name = "security.selinux", .size = 1 },
+        { .name = NULL }
+    };
+    const t_vfs_mock_entry tree[] = {
+        MOCK_DIR_WITH_STATS("dir", NULL, .xattrs = attributes),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(tree);
+    t_file_stats *stats = file_stats_retrieve("dir", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    CU_ASSERT_EQUAL(file_stats_get_acl_type(stats), FILE_ACL_REAL);
+    CU_ASSERT(verify_that_no_error_was_printed());
+    file_stats_destroy(&stats);
+}
+
+static void should_resolve_user_and_group_ids_independently_after_clearing_identities(void)
+{
+    CU_ASSERT_STRING_EQUAL(identity_get_author(1000), "alice");
+    CU_ASSERT_STRING_EQUAL(identity_get_group(1000), "developers");
+    identity_clear();
+    CU_ASSERT_STRING_EQUAL(identity_get_group(1001), "1001");
+    CU_ASSERT_STRING_EQUAL(identity_get_author(1001), "bob");
+    CU_ASSERT_STRING_EQUAL(identity_get_author(1000), "alice");
+    CU_ASSERT_STRING_EQUAL(identity_get_group(1000), "developers");
+}
+
 void register_file_stats_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, test_setup, NULL);
 
     if (suite != NULL)
     {
+        CU_add_test(suite, "prefer a directory default acl over selinux after denied access acl", should_prefer_a_directory_default_acl_over_selinux_after_denied_access_acl);
+        CU_add_test(suite, "resolve user and group ids independently after clearing identities", should_resolve_user_and_group_ids_independently_after_clearing_identities);
+        CU_add_test(suite, "distinguish unrecognized file modes from missing stats", should_distinguish_unrecognized_file_modes_from_missing_stats);
+        CU_add_test(suite, "return neutral metadata for missing stats", should_return_neutral_metadata_for_missing_stats);
         CU_add_test(suite, "cached collisions and ACL failure", should_cache_colliding_identities_and_failed_acl_lookups);
         CU_add_test(suite, "should_retain_access_and_modification_dates_with_nanoseconds", should_retain_access_and_modification_dates_with_nanoseconds);
         CU_add_test(suite, "should_create_file_stats_correctly", should_create_file_stats_correctly);

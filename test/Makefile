@@ -25,6 +25,7 @@ CCFLAGS += -g -Wall -Wextra -Werror -Wpedantic -fsanitize=address \
 		   -Disatty=isatty_mock \
 		   -Dioctl=ioctl_mock \
 		   -Dgetpwuid=getpwuid_mock -Dgetgrgid=getgrgid_mock \
+		   -Dft_output_flush=output_flush_mock \
 		   -Dft_printf=printf_mock -Dft_fprintf=fprintf_mock
 COVERAGE_FLAGS = -fprofile-arcs -ftest-coverage
 

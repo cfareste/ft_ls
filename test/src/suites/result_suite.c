@@ -19,7 +19,9 @@ static void should_create_a_successful_result(void)
 
 static void should_create_a_failed_result(void)
 {
-    t_result *result = result_create_failed("value", "failed");
+    char context[] = "failed";
+    t_result *result = result_create_failed("value", context);
+    context[0] = 'X';
 
     CU_ASSERT_STRING_EQUAL(result_get_value(result), "value");
     CU_ASSERT_STRING_EQUAL(result_get_error_context(result), "failed");

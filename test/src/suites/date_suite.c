@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -162,6 +163,20 @@ static void should_compare_dates_by_seconds_then_nanoseconds(void)
     CU_ASSERT_EQUAL(date_compare_newest_first(newer_fraction, newer_fraction), 0);
 }
 
+static void should_return_an_empty_date_for_an_unrepresentable_calendar_time(void)
+{
+    const t_date date = date_from_time(INT64_MAX);
+
+    CU_ASSERT_EQUAL(date.timestamp, 0);
+    CU_ASSERT_EQUAL(date.year, 0);
+    CU_ASSERT_EQUAL(date.month, 0);
+    CU_ASSERT_EQUAL(date.day, 0);
+    CU_ASSERT_EQUAL(date.hour, 0);
+    CU_ASSERT_EQUAL(date.minute, 0);
+    CU_ASSERT_EQUAL(date.second, 0);
+    CU_ASSERT_EQUAL(date.nanoseconds, 0);
+}
+
 void register_date_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, set_up_utc_timezone, restore_timezone, NULL, NULL);
@@ -169,6 +184,7 @@ void register_date_suite(void)
     if (suite == NULL)
         return ;
 
+    CU_add_test(suite, "return an empty date for an unrepresentable calendar time", should_return_an_empty_date_for_an_unrepresentable_calendar_time);
     CU_add_test(suite, "should_compare_dates_by_seconds_then_nanoseconds", should_compare_dates_by_seconds_then_nanoseconds);
     CU_add_test(suite, "should_convert_unix_epoch", should_convert_unix_epoch);
     CU_add_test(suite, "should_convert_leap_day_with_two_digit_day", should_convert_leap_day_with_two_digit_day);

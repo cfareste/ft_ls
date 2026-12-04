@@ -30,9 +30,12 @@ static void should_not_fail_when_passing_a_NULL_file_entry_array(void)
 
 static void should_not_fail_when_passing_a_NULL_comparator_function(void)
 {
-    void *array[SINGLE_ITEM_COUNT + 1] = { "valid", NULL };
+    void *array[] = { "b", "a" };
 
-    sort_pointer_array(array, SINGLE_ITEM_COUNT, (t_sort_policy){0}, NULL);
+    sort_pointer_array(array, 2, (t_sort_policy){ .type = SORT_NAME }, NULL);
+
+    CU_ASSERT_STRING_EQUAL(array[0], "b");
+    CU_ASSERT_STRING_EQUAL(array[1], "a");
 }
 
 static void should_do_nothing_when_a_file_entry_array_with_one_entry_is_passed(void)
@@ -136,12 +139,25 @@ static void should_preserve_ties_with_extreme_reverse_comparisons(void)
     CU_ASSERT_STRING_EQUAL(items[3], "a-second");
 }
 
+static void should_preserve_the_original_order_of_equal_keys_in_ascending_order(void)
+{
+    void *items[] = { "b-first", "a-first", "b-second", "a-second" };
+
+    sort_pointer_array(items, 4, (t_sort_policy){ .type = SORT_NAME }, compare_initials);
+
+    CU_ASSERT_STRING_EQUAL(items[0], "a-first");
+    CU_ASSERT_STRING_EQUAL(items[1], "a-second");
+    CU_ASSERT_STRING_EQUAL(items[2], "b-first");
+    CU_ASSERT_STRING_EQUAL(items[3], "b-second");
+}
+
 void register_sorter_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, NULL, NULL);
 
     if (suite != NULL)
     {
+        CU_add_test(suite, "preserve the original order of equal keys in ascending order", should_preserve_the_original_order_of_equal_keys_in_ascending_order);
         CU_add_test(suite, "stable reverse order with INT_MIN", should_preserve_ties_with_extreme_reverse_comparisons);
         CU_add_test(suite, "should_not_fail_when_passing_a_NULL_pointer", should_not_fail_when_passing_a_NULL_pointer);
         CU_add_test(suite, "should_not_fail_when_passing_a_NULL_file_entry_array", should_not_fail_when_passing_a_NULL_file_entry_array);

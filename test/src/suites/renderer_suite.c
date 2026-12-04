@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "parsed_arguments.h"
 #include "file_entry_array.h"
 #include "suites.h"
@@ -1443,12 +1444,141 @@ static void should_render_every_month_in_long_format(void)
     }
 }
 
+static void should_print_nothing_for_missing_or_empty_column_entries(void)
+{
+    t_file_entry_array *entries = file_entry_array_create();
+    multi_column_strategy(NULL, NULL);
+    multi_column_strategy(NULL, entries);
+    render_colors_print_name(NULL, NULL, NAME_ONLY);
+    CU_ASSERT(verify_that_no_output_was_printed());
+    file_entry_array_destroy(&entries);
+}
+
+static void should_keep_overwide_colored_names_intact_on_separate_lines(void)
+{
+    MOCK_STDOUT_IS_TTY();
+    MOCK_TERMINAL_COLUMNS(4);
+    get_parsed_arguments_result(1, (const char *[]){ "--color", NULL });
+    t_file_entry_array *entries = file_entry_array_create();
+    file_entry_array_push(entries, file_entry_create("archive.zip", NULL,
+        &(t_file_metadata){ .type = FILE_TYPE_REGULAR }));
+    file_entry_array_push(entries, file_entry_create("b", NULL, NULL));
+
+    multi_column_strategy(parsed_arguments, entries);
+    CU_ASSERT(verify_that_the_output_printed_is("\033[01;31marchive.zip\033[0m\nb\n"));
+    CU_ASSERT(verify_that_no_error_was_printed());
+    file_entry_array_destroy(&entries);
+}
+
+static void should_use_the_default_width_when_terminal_size_is_unavailable(void)
+{
+    const char *wide = "123456789012345678901234567890123456789";
+    MOCK_STDOUT_IS_TTY();
+    ioctl_mock_fail();
+    get_parsed_arguments_result(0, (const char *[]){ NULL });
+    t_file_entry_array *entries = file_entry_array_create();
+    file_entry_array_push(entries, file_entry_create(wide, NULL, NULL));
+    file_entry_array_push(entries, file_entry_create("b", NULL, NULL));
+    file_entry_array_push(entries, file_entry_create(wide, NULL, NULL));
+    file_entry_array_push(entries, file_entry_create("d", NULL, NULL));
+
+    multi_column_strategy(parsed_arguments, entries);
+    CU_ASSERT(verify_that_the_output_printed_is("%s  %s\nb%40sd\n", wide, wide, ""));
+    CU_ASSERT(verify_that_no_error_was_printed());
+    file_entry_array_destroy(&entries);
+}
+
+static void should_prefer_special_modes_and_execute_permissions_over_suffix_colors(void)
+{
+    const struct {
+        const char *name;
+        t_permissions permissions;
+        const char *expected;
+    } cases[] = {
+        { "both.zip", PERM_SETUID | PERM_SETGID, "\033[37;41mboth.zip\033[0m" },
+        { "group.jpg", PERM_SETGID | PERM_GROUP_EXECUTE, "\033[30;43mgroup.jpg\033[0m" },
+        { "run.gz", PERM_GROUP_EXECUTE, "\033[01;32mrun.gz\033[0m" },
+        { "run.mp3", PERM_OTHER_EXECUTE, "\033[01;32mrun.mp3\033[0m" },
+        { "notes.zip.txt", PERM_NONE, "notes.zip.txt" }
+    };
+    get_parsed_arguments_result(1, (const char *[]){ "--color", NULL });
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+    {
+        reset_printing_buffer();
+        t_file_entry *entry = file_entry_create(cases[i].name, NULL, &(t_file_metadata){
+            .type = FILE_TYPE_REGULAR, .permissions = cases[i].permissions
+        });
+        render_colors_print_name(parsed_arguments, entry, NAME_ONLY);
+        CU_ASSERT(verify_that_the_output_printed_is("%s", cases[i].expected));
+        file_entry_destroy(&entry);
+    }
+}
+
+static void should_switch_from_year_to_clock_at_the_recent_date_boundary(void)
+{
+    const time_t cutoff = vfs_mock_make_timestamp(1, 7, 2026, 12, 0, 0);
+    t_file_entry_array *entries = file_entry_array_create();
+    t_file_metadata metadata = {
+        .type = FILE_TYPE_REGULAR, .link_count = 1, .author = "alice", .group = "staff",
+        .modification_date.timestamp = cutoff - 1
+    };
+    file_entry_array_push(entries, file_entry_create("before", NULL, &metadata));
+    metadata.modification_date.timestamp = cutoff;
+    file_entry_array_push(entries, file_entry_create("at", NULL, &metadata));
+
+    long_format_strategy(NULL, entries);
+    CU_ASSERT(verify_that_the_output_printed_is(
+        "---------- 1 alice staff 0 Jul  1  2026 before\n"
+        "---------- 1 alice staff 0 Jul  1 12:00 at\n"));
+    file_entry_array_destroy(&entries);
+}
+
+static void should_mark_an_unrepresentable_month_and_keep_the_file_visible(void)
+{
+    t_file_entry_array *entries = file_entry_array_create();
+    file_entry_array_push(entries, file_entry_create("file", NULL, &(t_file_metadata){
+        .type = FILE_TYPE_REGULAR, .link_count = 1, .author = "alice", .group = "staff",
+        .size = 42, .modification_date.timestamp = INT64_MAX
+    }));
+
+    long_format_strategy(NULL, entries);
+    CU_ASSERT_TRUE(output_contains("alice staff 42 ? "));
+    CU_ASSERT_TRUE(output_contains(" file\n"));
+    file_entry_array_destroy(&entries);
+}
+
+static void should_color_a_link_target_by_its_own_suffix(void)
+{
+    const t_vfs_mock_entry tree[] = {
+        MOCK_SYMLINK("alias.zip", "photo.png"),
+        MOCK_FILE("photo.png"),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(tree);
+    get_parsed_arguments_result(1, (const char *[]){ "--color", NULL });
+    t_file_entry *link = file_entry_create("alias.zip", NULL, &(t_file_metadata){
+        .type = FILE_TYPE_SYMLINK, .link_target = "photo.png"
+    });
+
+    render_colors_print_name(parsed_arguments, link, NAME_WITH_LINK_TARGET);
+    CU_ASSERT(verify_that_the_output_printed_is(
+        "\033[01;36malias.zip\033[0m -> \033[01;35mphoto.png\033[0m"));
+    file_entry_destroy(&link);
+}
+
 void register_renderer_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, test_setup, test_teardown);
 
     if (suite != NULL)
     {
+        CU_add_test(suite, "mark an unrepresentable month and keep the file visible", should_mark_an_unrepresentable_month_and_keep_the_file_visible);
+        CU_add_test(suite, "color a link target by its own suffix", should_color_a_link_target_by_its_own_suffix);
+        CU_add_test(suite, "switch from year to clock at the recent date boundary", should_switch_from_year_to_clock_at_the_recent_date_boundary);
+        CU_add_test(suite, "print nothing for missing or empty column entries", should_print_nothing_for_missing_or_empty_column_entries);
+        CU_add_test(suite, "keep overwide colored names intact on separate lines", should_keep_overwide_colored_names_intact_on_separate_lines);
+        CU_add_test(suite, "use the default width when terminal size is unavailable", should_use_the_default_width_when_terminal_size_is_unavailable);
+        CU_add_test(suite, "prefer special modes and execute permissions over suffix colors", should_prefer_special_modes_and_execute_permissions_over_suffix_colors);
         CU_add_test(suite, "incomplete row padding", should_skip_padding_after_an_incomplete_row);
         CU_add_test(suite, "long format month abbreviations", should_render_every_month_in_long_format);
         CU_add_test(suite, "should_render_access_date_in_long_format_with_u", should_render_access_date_in_long_format_with_u);

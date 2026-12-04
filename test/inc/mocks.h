@@ -36,6 +36,7 @@ typedef struct s_vfs_mock_entry
     const char *author;
     const char *group;
     const t_vfs_mock_xattr *xattrs;
+    int unknown_directory_type;
     t_vfs_mock_errors errors;
 } t_vfs_mock_entry;
 
@@ -156,8 +157,11 @@ void isatty_mock_reset(void);
 
 int ioctl_mock(int fd, unsigned long request, ...);
 void ioctl_mock_setup_columns(unsigned short columns);
+void ioctl_mock_fail(void);
 void ioctl_mock_reset(void);
+void fail_output_flush(void);
 
+int output_contains(const char *text);
 int verify_that_the_output_printed_is(const char *str, ...);
 int verify_that_the_error_printed_is(const char *str, ...);
 int verify_that_no_output_was_printed(void);

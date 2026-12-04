@@ -1,13 +1,27 @@
 #include <stdio.h>
+#include <string.h>
 #include <stdarg.h>
 #include <unistd.h>
 #include "mocks.h"
+#undef ft_output_flush
 #include "libft.h"
 
 #define BUFFER_COUNT 256
 #define PRINT_BUFFER_SIZE 2048
 
 static char printing_buffer[BUFFER_COUNT][PRINT_BUFFER_SIZE];
+
+static int flush_result;
+
+void fail_output_flush(void)
+{
+    flush_result = -1;
+}
+
+int output_flush_mock(void)
+{
+    return flush_result < 0 ? flush_result : ft_output_flush();
+}
 
 static void print_error(const char *expected, const char *actual, const int fd)
 {
@@ -53,6 +67,11 @@ int fprintf_mock(const int fd, const char *str, ...)
     ft_strlcat(printing_buffer[fd], temp_buffer, printing_buffer_length + written_length + 1);
 
     return printing_buffer_length + written_length;
+}
+
+int output_contains(const char *text)
+{
+    return strstr(printing_buffer[STDOUT_FILENO], text) != NULL;
 }
 
 int verify_that_the_output_printed_is(const char *str, ...)
@@ -101,6 +120,7 @@ int verify_that_no_error_was_printed(void)
 
 void reset_printing_buffer(void)
 {
+    flush_result = 0;
     for (unsigned int i = 0; i < BUFFER_COUNT; i++)
     {
         for (unsigned int j = 0; j < PRINT_BUFFER_SIZE; j++)

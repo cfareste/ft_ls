@@ -73,6 +73,11 @@ static void should_group_followed_links_by_resolved_type(void)
 static void should_reject_invalid_input_and_return_empty_views(void)
 {
     t_listing_options policy = options_parse(NULL).listing;
+    t_file_operands *empty = NULL;
+    CU_ASSERT_TRUE(file_operands_failed(NULL));
+    file_operands_destroy(NULL);
+    file_operands_destroy(&empty);
+    CU_ASSERT_PTR_NULL(empty);
     CU_ASSERT_PTR_NULL(file_operands_parse(NULL, -1, policy));
     CU_ASSERT_PTR_NULL(file_operands_parse(NULL, 1, policy));
     CU_ASSERT_PTR_NULL(file_operands_get_at(NULL, OPERANDS_FILES, 0).name);
@@ -80,11 +85,33 @@ static void should_reject_invalid_input_and_return_empty_views(void)
     CU_ASSERT_EQUAL(file_operands_get_count(NULL, OPERANDS_ORIGINAL), 0);
 }
 
+static void should_reverse_subsecond_time_order_and_name_ties_only_in_the_sorted_view(void)
+{
+    const t_vfs_mock_entry tree[] = {
+        MOCK_FILE_WITH_STATS("a", .stats.st_mtim = { 100, 1 }),
+        MOCK_FILE_WITH_STATS("b", .stats.st_mtim = { 100, 2 }),
+        MOCK_FILE_WITH_STATS("c", .stats.st_mtim = { 100, 2 }),
+        MOCK_NULL_TERMINATOR()
+    };
+    const char *args[] = { "-tr", "b", "a", "c", NULL };
+    vfs_mock_setup(tree);
+    t_file_operands *set = file_operands_parse(args, 3, options_parse(args).listing);
+
+    CU_ASSERT_FALSE(file_operands_failed(set));
+    CU_ASSERT_STRING_EQUAL(file_operands_get_at(set, OPERANDS_FILES, 0).name, "a");
+    CU_ASSERT_STRING_EQUAL(file_operands_get_at(set, OPERANDS_FILES, 1).name, "c");
+    CU_ASSERT_STRING_EQUAL(file_operands_get_at(set, OPERANDS_FILES, 2).name, "b");
+    for (size_t i = 0; i < 3; i++)
+        CU_ASSERT_STRING_EQUAL(file_operands_get_at(set, OPERANDS_ORIGINAL, i).name, args[i + 1]);
+    file_operands_destroy(&set);
+}
+
 void register_file_operands_suite(void)
 {
     CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, test_setup, test_teardown);
     if (suite == NULL)
         return;
+    CU_add_test(suite, "reverse subsecond time order and name ties only in the sorted view", should_reverse_subsecond_time_order_and_name_ties_only_in_the_sorted_view);
     CU_add_test(suite, "independent duplicate operands", should_keep_duplicate_operands_and_their_own_stats);
     CU_add_test(suite, "implicit directory", should_keep_the_implicit_directory_without_retrieving_metadata);
     CU_add_test(suite, "followed links", should_group_followed_links_by_resolved_type);

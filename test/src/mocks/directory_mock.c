@@ -23,7 +23,7 @@ static unsigned char get_entry_dtype(const char *directory_path, const char *nam
     const t_vfs_mock_entry *entry = find_vfs_entry(path);
     free(path);
 
-    if (entry == NULL || entry->errors.lstat_errno != 0)
+    if (entry == NULL || entry->unknown_directory_type || entry->errors.lstat_errno != 0)
         return DT_UNKNOWN;
     return IFTODT(entry->stats.st_mode);
 }

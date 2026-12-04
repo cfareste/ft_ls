@@ -156,6 +156,13 @@ static void should_return_the_first_unsupported_option_character(void)
     CU_ASSERT_EQUAL(result.invalid_option, 'X');
 }
 
+static void should_treat_missing_options_as_basic_listing_inputs(void)
+{
+    CU_ASSERT_EQUAL(options_get_metadata_level(NULL), METADATA_BASIC);
+    CU_ASSERT_FALSE(options_is_option_argument(NULL));
+    CU_ASSERT_FALSE(options_is_option_argument(""));
+}
+
 void register_options_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, NULL, NULL);
@@ -163,6 +170,7 @@ void register_options_suite(void)
     if (suite == NULL)
         return ;
 
+    CU_add_test(suite, "treat missing options as basic listing inputs", should_treat_missing_options_as_basic_listing_inputs);
     CU_add_test(suite, "should_resolve_defaults_without_options", should_resolve_defaults_without_options);
     CU_add_test(suite, "should_resolve_defaults_for_null_arguments", should_resolve_defaults_for_null_arguments);
     CU_add_test(suite, "should_accumulate_independent_settings_and_count_option_arguments", should_accumulate_independent_settings_and_count_option_arguments);
