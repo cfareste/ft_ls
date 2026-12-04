@@ -23,5 +23,4 @@ size_t file_operands_get_count(const t_file_operands *operands, t_operand_group 
 t_operand file_operands_get_at(const t_file_operands *operands, t_operand_group group, size_t index);
 int file_operands_contains(const t_file_operands *operands, const char *path);
 int file_operands_failed(const t_file_operands *operands);
-const char *file_operands_get_failed_path(const t_file_operands *operands);
 void file_operands_destroy(t_file_operands **operands_ptr);

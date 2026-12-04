@@ -55,3 +55,5 @@ typedef struct s_file_info
     const char *author;
     const char *group;
 } t_file_info;
+
+int file_info_is_valid(const t_file_info *info);

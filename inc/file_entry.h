@@ -9,8 +9,6 @@ t_file_entry *file_entry_create_with_info(const char *name, const t_file_info *i
 const t_file_info *file_entry_get_info(const t_file_entry *entry);
 t_file_entry *file_entry_create(const char *file_name);
 t_file_entry *file_entry_create_from_stats(const char *file_name, const t_file_stats *file_stats);
-void file_entry_apply_basic_metadata(t_file_entry *entry, const t_file_stats *file_stats);
-void file_entry_apply_optional_metadata(t_file_entry *entry, const t_file_stats *file_stats, int retrieve_author);
 const char *file_entry_get_name(const t_file_entry *file_entry);
 size_t file_entry_get_name_length(const t_file_entry *file_entry);
 void file_entry_set_name(t_file_entry *entry, const char *name);

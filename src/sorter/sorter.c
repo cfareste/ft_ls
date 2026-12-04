@@ -9,7 +9,15 @@ typedef struct s_merge
     int reverse;
 } t_merge;
 
-static void merge_ranges(void **array, const size_t count, const size_t middle, const t_merge *merge)
+static void *get_pointer(const unsigned char *array, const size_t index)
+{
+    void *item;
+
+    ft_memcpy(&item, array + index * sizeof(void *), sizeof(void *));
+    return item;
+}
+
+static void merge_ranges(unsigned char *array, const size_t count, const size_t middle, const t_merge *merge)
 {
     size_t left = 0;
     size_t right = middle;
@@ -17,30 +25,35 @@ static void merge_ranges(void **array, const size_t count, const size_t middle, 
 
     while (left < middle && right < count)
     {
-        const int comparison = merge->compare(array[left], array[right]);
+        void *first = get_pointer(array, left);
+        void *second = get_pointer(array, right);
+        const int comparison = merge->compare(first, second);
 
         if (merge->reverse ? comparison >= 0 : comparison <= 0)
-            merge->buffer[output++] = array[left++];
+        {
+            merge->buffer[output++] = first;
+            left++;
+        }
         else
-            merge->buffer[output++] = array[right++];
+        {
+            merge->buffer[output++] = second;
+            right++;
+        }
     }
 
-    while (left < middle)
-        merge->buffer[output++] = array[left++];
-    while (right < count)
-        merge->buffer[output++] = array[right++];
-
-    ft_memcpy(array, merge->buffer, count * sizeof(void *));
+    if (left < middle)
+        ft_memcpy(merge->buffer + output, array + left * sizeof(void *), (middle - left) * sizeof(void *));
+    ft_memcpy(array, merge->buffer, right * sizeof(void *));
 }
 
-static void merge_sort(void **array, const size_t count, const t_merge *merge)
+static void merge_sort(unsigned char *array, const size_t count, const t_merge *merge)
 {
     if (count < 2)
         return;
 
     const size_t middle = count / 2;
     merge_sort(array, middle, merge);
-    merge_sort(array + middle, count - middle, merge);
+    merge_sort(array + middle * sizeof(void *), count - middle, merge);
     merge_ranges(array, count, middle, merge);
 }
 
@@ -59,7 +72,7 @@ t_comparator_fn sort_get_comparator(const t_sort_policy policy, const t_comparat
     return policy.time_type == TIME_ATIME ? accessed : modified;
 }
 
-void sort_pointer_array(void **array, const size_t count, const t_sort_policy policy, const t_comparator_fn compare)
+void sort_pointer_array(void *array, const size_t count, const t_sort_policy policy, const t_comparator_fn compare)
 {
     if (array == NULL || count < 2 || compare == NULL || policy.type == SORT_NONE)
         return;

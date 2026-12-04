@@ -11,7 +11,7 @@
 
 struct s_file_entry_array
 {
-    void **entries;
+    t_file_entry **entries;
     unsigned int count;
     unsigned int max_capacity;
     long total_blocks;
@@ -28,10 +28,10 @@ static void increase_entries_capacity(t_file_entry_array *array)
 {
     const size_t capacity = array->max_capacity;
 
-    if (capacity > UINT_MAX / GROWTH_MULTIPLIER || capacity > SIZE_MAX / sizeof(void *) / GROWTH_MULTIPLIER)
+    if (capacity > UINT_MAX / GROWTH_MULTIPLIER || capacity > SIZE_MAX / sizeof(t_file_entry *) / GROWTH_MULTIPLIER)
         exit(ENOMEM);
 
-    const size_t old_bytes = capacity * sizeof(void *);
+    const size_t old_bytes = capacity * sizeof(t_file_entry *);
     array->entries = ft_safe_realloc(array->entries, old_bytes, old_bytes * GROWTH_MULTIPLIER);
     array->max_capacity *= GROWTH_MULTIPLIER;
 }
@@ -44,21 +44,13 @@ static size_t get_text_width(const char *text)
     return ft_strlen(text);
 }
 
-static int file_info_is_valid(const t_file_info *info)
-{
-    return info != NULL && info->type != FILE_TYPE_UNKNOWN;
-}
-
-static void update_array_metadata(t_file_entry_array *array, const t_file_info *entry, const int show_author)
+static void update_array_metadata(t_file_entry_array *array, const t_file_info *entry)
 {
     if (entry->acl_type != FILE_ACL_NONE)
         array->has_acl = 1;
 
     array->biggest_link_count = ft_max(array->biggest_link_count, entry->link_count);
-
-    if (show_author)
-        array->biggest_author_width = ft_max(array->biggest_author_width, get_text_width(entry->author));
-
+    array->biggest_author_width = ft_max(array->biggest_author_width, get_text_width(entry->author));
     array->biggest_group_width = ft_max(array->biggest_group_width, get_text_width(entry->group));
 
     if (entry->size > array->biggest_size)
@@ -78,7 +70,7 @@ t_file_entry_array *file_entry_array_create(void)
 {
     t_file_entry_array *array = ft_safe_calloc(1, sizeof(t_file_entry_array));
 
-    array->entries = ft_safe_calloc(DEFAULT_CAPACITY, sizeof(void *));
+    array->entries = ft_safe_calloc(DEFAULT_CAPACITY, sizeof(t_file_entry *));
     array->total_blocks = 0;
     array->count = 0;
     array->biggest_date_width = 1;
@@ -107,15 +99,15 @@ void file_entry_array_push(t_file_entry_array *array, t_file_entry *entry)
     array->entries[array->count] = entry;
     array->count++;
     array->total_blocks += measurement->blocks;
-    update_array_metadata(array, measurement, 1);
+    update_array_metadata(array, measurement);
 }
 
-void file_entry_array_update_widths_from_stats(t_file_entry_array *array, const t_file_stats *stats, const int retrieve_author)
+void file_entry_array_update_widths_from_stats(t_file_entry_array *array, const t_file_stats *stats)
 {
     if (array == NULL || array->count == 0 || stats == NULL)
         return;
 
-    update_array_metadata(array, file_stats_get_info(stats), retrieve_author);
+    update_array_metadata(array, file_stats_get_info(stats));
 }
 
 unsigned int file_entry_array_get_length(const t_file_entry_array *file_entry_array)
@@ -162,7 +154,7 @@ void file_entry_array_sort(const t_file_entry_array *file_entry_array, const t_s
     if (file_entry_array == NULL)
         return ;
 
-    sort_pointer_array(file_entry_array->entries, file_entry_array->count, policy, file_entry_get_comparator(policy));
+    sort_pointer_array((void *)file_entry_array->entries, file_entry_array->count, policy, file_entry_get_comparator(policy));
 }
 
 void file_entry_array_destroy(t_file_entry_array **file_entry_array)
@@ -171,10 +163,7 @@ void file_entry_array_destroy(t_file_entry_array **file_entry_array)
         return;
 
     for (unsigned int i = 0; i < (*file_entry_array)->count; i++)
-    {
-        t_file_entry *entry = (*file_entry_array)->entries[i];
-        file_entry_destroy(&entry);
-    }
+        file_entry_destroy(&(*file_entry_array)->entries[i]);
     free((*file_entry_array)->entries);
     free(*file_entry_array);
     *file_entry_array = NULL;

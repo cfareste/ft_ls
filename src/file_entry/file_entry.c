@@ -36,11 +36,6 @@ static int compare_by_entry_access_time(const void *first_item, const void *seco
     return compare_dated_names(file_entry_get_access_date(first), file_entry_get_access_date(second), first->name, second->name);
 }
 
-static int file_info_is_valid(const t_file_info *info)
-{
-    return info != NULL && info->type != FILE_TYPE_UNKNOWN;
-}
-
 t_file_entry *file_entry_create_with_info(const char *name, const t_file_info *info)
 {
     if (!ft_is_valid_path(name))
@@ -70,39 +65,10 @@ const t_file_info *file_entry_get_info(const t_file_entry *entry)
 
 t_file_entry *file_entry_create_from_stats(const char *file_name, const t_file_stats *file_stats)
 {
-    t_file_entry *file_entry = file_entry_create(file_name);
+    t_file_entry *entry = file_entry_create_with_info(file_name, file_stats_get_info(file_stats));
 
-    file_entry_apply_basic_metadata(file_entry, file_stats);
-
-    return file_entry;
-}
-
-void file_entry_apply_basic_metadata(t_file_entry *entry, const t_file_stats *file_stats)
-{
-    if (entry == NULL || file_stats == NULL)
-        return;
-
-    const t_file_info *info = file_stats_get_info(file_stats);
-    entry->info.blocks = info->blocks;
-    entry->info.permissions = info->permissions;
-    entry->info.type = info->type;
-    entry->info.link_count = info->link_count;
-    entry->info.size = info->size;
-    entry->info.device = info->device;
-    entry->info.modification_date = info->modification_date;
-    entry->info.access_date = info->access_date;
-}
-
-void file_entry_apply_optional_metadata(t_file_entry *entry, const t_file_stats *file_stats, const int retrieve_author)
-{
-    if (entry == NULL || file_stats == NULL)
-        return;
-
-    if (retrieve_author)
-        entry->info.author = file_stats_get_author(file_stats);
-    entry->info.group = file_stats_get_group(file_stats);
     file_entry_set_link_target(entry, file_stats_get_link_target(file_stats));
-    entry->info.acl_type = file_stats_get_acl_type(file_stats);
+    return entry;
 }
 
 const char *file_entry_get_name(const t_file_entry *file_entry)

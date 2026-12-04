@@ -13,12 +13,14 @@
 
 static void report_error(const char *error_message, const char *file_path)
 {
+    const int error = errno;
+
     ft_fprintf(STDERR_FILENO, "%s: %s", APPLICATION_PREFIX, error_message);
 
     if (!ft_is_str_empty(file_path))
         ft_fprintf(STDERR_FILENO, " '%s'", file_path);
 
-    ft_fprintf(STDERR_FILENO, ": %s\n", strerror(errno));
+    ft_fprintf(STDERR_FILENO, ": %s\n", strerror(error));
 }
 
 void report_opening_directory_error(const char *directory_path)

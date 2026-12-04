@@ -145,7 +145,7 @@ static void print_colored_text(const char *text, const char *color)
 
 static t_file_stats *get_link_target_stats(const t_file_entry *entry)
 {
-    return file_stats_get_following_symlinks(file_entry_get_path(entry));
+    return file_stats_retrieve(file_entry_get_path(entry), FOLLOW_TARGET_SILENTLY, METADATA_BASIC);
 }
 
 static const char *get_entry_color(const t_file_entry *entry, t_file_stats **target_stats)

@@ -21,13 +21,9 @@
 
 struct s_file_stats
 {
-    char *file_name;
     t_file_info info;
-    uid_t author_id;
-    gid_t group_id;
-    int optional_metadata_retrieved;
     char *target;
-    int target_retrieval_failed;
+    int target_error;
 };
 
 typedef enum e_acl_xattr_status
@@ -83,19 +79,17 @@ static int handle_retrieve_error(const int retrieve_error, const char *file_path
     return STATS_RETRIEVAL_ERROR;
 }
 
-static int retrieve_file_stats(const char *file_path, struct stat *stats)
+static int retrieve_basic_metadata(const char *path, const t_symlink_policy links, struct stat *stats)
 {
-    int retrieve_error = stat(file_path, stats);
+    if (links == KEEP_SYMLINK)
+        return handle_retrieve_error(lstat(path, stats), path);
 
-    if (should_retrieve_file_stats_without_following_symlinks(retrieve_error, stats))
-        retrieve_error = lstat(file_path, stats);
-
-    return handle_retrieve_error(retrieve_error, file_path);
-}
-
-static int retrieve_file_stats_without_following_symlinks(const char *file_path, struct stat *stats)
-{
-    return handle_retrieve_error(lstat(file_path, stats), file_path);
+    int error = stat(path, stats);
+    if (links == FOLLOW_TARGET_SILENTLY)
+        return error;
+    if (should_retrieve_file_stats_without_following_symlinks(error, stats))
+        error = lstat(path, stats);
+    return handle_retrieve_error(error, path);
 }
 
 static t_file_type get_file_type(const mode_t mode)
@@ -143,9 +137,9 @@ static int is_acl_absent(const int error)
     return error == ENODATA || is_acl_xattr_unsupported(error);
 }
 
-static t_acl_xattr_status get_acl_xattr_status(const t_file_stats *file_stats, const char *xattr_name)
+static t_acl_xattr_status get_acl_xattr_status(const char *path, const char *xattr_name)
 {
-    if (lgetxattr(file_stats->file_name, xattr_name, NULL, 0) >= 0)
+    if (lgetxattr(path, xattr_name, NULL, 0) >= 0)
         return ACL_XATTR_PRESENT;
     if (is_acl_absent(errno))
         return ACL_XATTR_ABSENT;
@@ -154,17 +148,17 @@ static t_acl_xattr_status get_acl_xattr_status(const t_file_stats *file_stats, c
     return ACL_XATTR_UNKNOWN_STOP;
 }
 
-static t_file_acl_type get_file_acl_type(const t_file_stats *file_stats)
+static t_file_acl_type get_file_acl_type(const char *path, const t_file_type type)
 {
-    const size_t first = file_stats->info.type == FILE_TYPE_SYMLINK ? SELINUX : ACCESS_ACL;
+    const size_t first = type == FILE_TYPE_SYMLINK ? SELINUX : ACCESS_ACL;
     t_file_acl_type fallback = FILE_ACL_NONE;
 
     for (size_t i = first; i < ACL_ATTRIBUTE_COUNT; i++)
     {
-        if (i == DEFAULT_ACL && file_stats->info.type != FILE_TYPE_DIRECTORY)
+        if (i == DEFAULT_ACL && type != FILE_TYPE_DIRECTORY)
             continue;
 
-        const t_acl_xattr_status status = get_acl_xattr_status(file_stats, attributes[i].name);
+        const t_acl_xattr_status status = get_acl_xattr_status(path, attributes[i].name);
         if (status == ACL_XATTR_PRESENT)
             return attributes[i].present;
         if (status == ACL_XATTR_UNKNOWN_STOP)
@@ -182,7 +176,7 @@ static t_file_info create_file_info(const struct stat *stats)
         .blocks = stats->st_blocks,
         .permissions = get_file_permissions(stats->st_mode),
         .type = get_file_type(stats->st_mode),
-        .acl_type = FILE_ACL_UNKNOWN,
+        .acl_type = FILE_ACL_NONE,
         .link_count = stats->st_nlink,
         .size = stats->st_size,
         .modification_date = {
@@ -205,21 +199,21 @@ static t_file_info create_file_info(const struct stat *stats)
     return info;
 }
 
-static int retrieve_target_pointed_by_link(t_file_stats *stats)
+static int retrieve_target_pointed_by_link(t_file_stats *stats, const char *path)
 {
     size_t target_buffer_size = DEFAULT_TARGET_BUFFER_SIZE;
     stats->target = ft_safe_calloc(target_buffer_size + 1, sizeof(char));
 
     while (target_buffer_size <= MAX_SAFE_TARGET_BUFFER_SIZE)
     {
-        const ssize_t target_length = readlink(stats->file_name, stats->target, target_buffer_size);
+        const ssize_t target_length = readlink(path, stats->target, target_buffer_size);
 
         if (target_length == -1)
         {
-            report_read_symbolic_link_error(stats->file_name);
+            const int error = errno;
             free(stats->target);
             stats->target = NULL;
-            return -1;
+            return error;
         }
 
         if ((size_t)target_length < target_buffer_size)
@@ -232,62 +226,31 @@ static int retrieve_target_pointed_by_link(t_file_stats *stats)
 
     free(stats->target);
     stats->target = NULL;
-    return -1;
+    return ENAMETOOLONG;
 }
 
-static t_file_stats *from_stat(const char *path, const struct stat *raw)
+static void retrieve_optional_metadata(t_file_stats *stats, const char *path, const struct stat *raw, const t_metadata_level level)
 {
+    if (level == METADATA_WITH_OWNER)
+        stats->info.author = identity_get_author(raw->st_uid);
+    stats->info.group = identity_get_group(raw->st_gid);
+    if (stats->info.type == FILE_TYPE_SYMLINK)
+        stats->target_error = retrieve_target_pointed_by_link(stats, path);
+    stats->info.acl_type = get_file_acl_type(path, stats->info.type);
+}
+
+t_file_stats *file_stats_retrieve(const char *path, const t_symlink_policy links, const t_metadata_level level)
+{
+    struct stat raw;
+
+    if (!ft_is_valid_path(path) || retrieve_basic_metadata(path, links, &raw) == STATS_RETRIEVAL_ERROR)
+        return NULL;
+
     t_file_stats *stats = ft_safe_calloc(1, sizeof(t_file_stats));
-
-    *stats = (t_file_stats){
-        .file_name = ft_safe_strdup(path),
-        .info = create_file_info(raw),
-        .author_id = raw->st_uid,
-        .group_id = raw->st_gid
-    };
-
+    stats->info = create_file_info(&raw);
+    if (level != METADATA_BASIC)
+        retrieve_optional_metadata(stats, path, &raw, level);
     return stats;
-}
-
-static int file_info_is_valid(const t_file_info *info)
-{
-    return info != NULL && info->type != FILE_TYPE_UNKNOWN;
-}
-
-t_file_stats *file_stats_get(const char *file_path)
-{
-    if (!ft_is_valid_path(file_path))
-        return NULL;
-
-    struct stat stats;
-    if (retrieve_file_stats(file_path, &stats) == STATS_RETRIEVAL_ERROR)
-        return NULL;
-
-    return from_stat(file_path, &stats);
-}
-
-t_file_stats *file_stats_get_following_symlinks(const char *file_path)
-{
-    if (!ft_is_valid_path(file_path))
-        return NULL;
-
-    struct stat stats;
-    if (stat(file_path, &stats) == -1)
-        return NULL;
-
-    return from_stat(file_path, &stats);
-}
-
-t_file_stats *file_stats_get_without_following_symlinks(const char *file_path)
-{
-    if (!ft_is_valid_path(file_path))
-        return NULL;
-
-    struct stat stats;
-    if (retrieve_file_stats_without_following_symlinks(file_path, &stats) == STATS_RETRIEVAL_ERROR)
-        return NULL;
-
-    return from_stat(file_path, &stats);
 }
 
 blkcnt_t file_stats_get_blocks(const t_file_stats *stats)
@@ -317,26 +280,6 @@ t_file_type file_stats_get_type(const t_file_stats *stats)
 int file_stats_is_valid(const t_file_stats *stats)
 {
     return file_info_is_valid(file_stats_get_info(stats));
-}
-
-t_metadata_status file_stats_retrieve_optional_metadata(t_file_stats *stats, const int include_owner)
-{
-    if (stats == NULL)
-        return METADATA_FAILED;
-
-    if (include_owner && stats->info.author == NULL)
-        stats->info.author = identity_get_author(stats->author_id);
-    if (!stats->optional_metadata_retrieved)
-    {
-        stats->info.group = identity_get_group(stats->group_id);
-        if (stats->info.type == FILE_TYPE_SYMLINK)
-            stats->target_retrieval_failed = retrieve_target_pointed_by_link(stats) == -1;
-        stats->info.acl_type = get_file_acl_type(stats);
-        stats->optional_metadata_retrieved = 1;
-    }
-    if (stats->target_retrieval_failed)
-        return METADATA_FAILED;
-    return METADATA_READY;
 }
 
 t_file_acl_type file_stats_get_acl_type(const t_file_stats *stats)
@@ -413,7 +356,16 @@ const char *file_stats_get_link_target(const t_file_stats *stats)
 
 int file_stats_target_retrieval_failed(const t_file_stats *stats)
 {
-    return stats != NULL && stats->target_retrieval_failed;
+    return stats != NULL && stats->target_error != 0;
+}
+
+void file_stats_report_target_error(const t_file_stats *stats, const char *path)
+{
+    if (!file_stats_target_retrieval_failed(stats))
+        return;
+
+    errno = stats->target_error;
+    report_read_symbolic_link_error(path);
 }
 
 const t_file_info *file_stats_get_info(const t_file_stats *stats)
@@ -429,7 +381,6 @@ void file_stats_destroy(t_file_stats **stats)
     if (stats == NULL || *stats == NULL)
         return ;
 
-    free((*stats)->file_name);
     free((*stats)->target);
     free(*stats);
     *stats = NULL;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "option_types.h"
+#include "file_stats.h"
 
 typedef struct s_listing_options
 {
@@ -15,12 +16,13 @@ typedef struct s_listing_options
     int stdout_is_terminal;
 } t_listing_options;
 
-typedef struct s_options_parse_result
+typedef struct s_options
 {
-    t_listing_options options;
+    t_listing_options listing;
     int option_argument_count;
     char invalid_option;
-} t_options_parse_result;
+} t_options;
 
-t_options_parse_result options_parse(const char *const *arguments);
+t_metadata_level options_get_metadata_level(const t_listing_options *options);
+t_options options_parse(const char *const *arguments);
 int options_is_option_argument(const char *argument);

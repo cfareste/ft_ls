@@ -65,7 +65,7 @@ static void should_create_a_file_entry_from_stats(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
-    t_file_stats *stats = file_stats_get("device");
+    t_file_stats *stats = file_stats_retrieve("device", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
     t_file_entry *entry = file_entry_create_from_stats("entry", stats);
     const t_date modification_date = file_entry_get_modification_date(entry);
@@ -104,14 +104,10 @@ static void should_copy_acl_type_from_stats_to_file_entry(void)
     };
 
     vfs_mock_setup(vfs);
-    t_file_stats *stats = file_stats_get("file_with_acl");
+    t_file_stats *stats = file_stats_retrieve("file_with_acl", KEEP_SYMLINK, METADATA_WITH_OWNER);
     t_file_entry *entry = file_entry_create_from_stats("file_with_acl", stats);
 
-    CU_ASSERT_EQUAL(file_entry_get_acl_type(entry), FILE_ACL_NONE);
-    file_stats_retrieve_optional_metadata(stats, 1);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(stats), FILE_ACL_REAL);
-    file_stats_retrieve_optional_metadata(stats, 1);
-    file_entry_apply_optional_metadata(entry, stats, 1);
     CU_ASSERT_EQUAL(file_entry_get_acl_type(entry), FILE_ACL_REAL);
     CU_ASSERT_EQUAL(file_entry_get_acl_type(entry_sut), FILE_ACL_NONE);
 
@@ -132,11 +128,10 @@ static void should_set_optional_metadata_from_symlink_stats(void)
     t_file_entry *entry;
 
     vfs_mock_setup(vfs);
-    stats = file_stats_get_without_following_symlinks("link");
+    stats = file_stats_retrieve("link", KEEP_SYMLINK, METADATA_WITH_OWNER);
     entry = file_entry_create_from_stats("link", stats);
 
-    file_stats_retrieve_optional_metadata(stats, 1);
-    file_entry_apply_optional_metadata(entry, stats, 1);
+    file_stats_destroy(&stats);
 
     CU_ASSERT_STRING_EQUAL(file_entry_get_author(entry), "alice");
     CU_ASSERT_STRING_EQUAL(file_entry_get_group(entry), "developers");
@@ -144,21 +139,18 @@ static void should_set_optional_metadata_from_symlink_stats(void)
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_entry_destroy(&entry);
-    file_stats_destroy(&stats);
 }
 
-static void should_ignore_null_arguments_when_setting_optional_metadata(void)
+static void should_create_an_invalid_entry_when_stats_are_missing(void)
 {
-    t_file_stats *stats = NULL;
+    t_file_entry *entry = file_entry_create_from_stats("missing", NULL);
 
-    file_entry_apply_optional_metadata(NULL, NULL, 1);
-    file_entry_apply_optional_metadata(entry_sut, NULL, 1);
-    file_stats_retrieve_optional_metadata(stats, 1);
-    file_entry_apply_optional_metadata(NULL, stats, 1);
-
-    CU_ASSERT_PTR_NULL(file_entry_get_author(entry_sut));
-    CU_ASSERT_PTR_NULL(file_entry_get_group(entry_sut));
-    CU_ASSERT_PTR_NULL(file_entry_get_link_target(entry_sut));
+    CU_ASSERT_PTR_NOT_NULL_FATAL(entry);
+    CU_ASSERT_FALSE(file_entry_is_valid(entry));
+    CU_ASSERT_PTR_NULL(file_entry_get_author(entry));
+    CU_ASSERT_PTR_NULL(file_entry_get_group(entry));
+    CU_ASSERT_PTR_NULL(file_entry_get_link_target(entry));
+    file_entry_destroy(&entry);
 }
 
 static void should_not_retrieve_the_link_target_when_creating_a_file_entry_from_symlink_stats(void)
@@ -168,7 +160,7 @@ static void should_not_retrieve_the_link_target_when_creating_a_file_entry_from_
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
-    t_file_stats *stats = file_stats_get_without_following_symlinks("link");
+    t_file_stats *stats = file_stats_retrieve("link", KEEP_SYMLINK, METADATA_BASIC);
 
     t_file_entry *entry = file_entry_create_from_stats("link", stats);
 
@@ -202,11 +194,9 @@ static void should_track_real_acls_in_a_file_entry_array(void)
     CU_ASSERT_FALSE(file_entry_array_has_acl(array_sut));
     for (size_t i = 0; i < ACL_TYPE_CASE_COUNT; i++)
     {
-        t_file_stats *stats = file_stats_get(paths[i]);
+        t_file_stats *stats = file_stats_retrieve(paths[i], FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
         t_file_entry *entry = file_entry_create_from_stats(paths[i], stats);
 
-        file_stats_retrieve_optional_metadata(stats, 1);
-        file_entry_apply_optional_metadata(entry, stats, 1);
         file_entry_array_push(array_sut, entry);
         file_stats_destroy(&stats);
         CU_ASSERT_EQUAL(file_entry_array_has_acl(array_sut), i != 0);
@@ -720,18 +710,18 @@ static void should_widen_columns_without_adding_an_entry_or_blocks(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
-    t_file_stats *stats = file_stats_get("directory");
+    t_file_stats *stats = file_stats_retrieve("directory", KEEP_SYMLINK, METADATA_WITHOUT_OWNER);
     t_file_entry *entry = file_entry_create_with_info("file", &(t_file_info){
         .type = FILE_TYPE_UNKNOWN, .blocks = 4
     });
     file_entry_set_type(entry, FILE_TYPE_REGULAR);
     file_entry_array_push(array_sut, entry);
 
-    file_stats_retrieve_optional_metadata(stats, 1);
-    file_entry_array_update_widths_from_stats(array_sut, stats, 0);
+    file_entry_array_update_widths_from_stats(array_sut, stats);
     CU_ASSERT_EQUAL(file_entry_array_get_widths(array_sut).author, 0);
-    file_stats_retrieve_optional_metadata(stats, 1);
-    file_entry_array_update_widths_from_stats(array_sut, stats, 1);
+    file_stats_destroy(&stats);
+    stats = file_stats_retrieve("directory", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    file_entry_array_update_widths_from_stats(array_sut, stats);
 
     CU_ASSERT_EQUAL(file_entry_array_get_length(array_sut), 1);
     CU_ASSERT_PTR_EQUAL(file_entry_array_get_at(array_sut, 0), entry);
@@ -959,7 +949,7 @@ static void should_sort_entries_by_access_time_and_break_exact_ties_by_name(void
     const char *names[] = { "c", "a", "b" };
     for (unsigned int i = 0; i < 3; i++)
     {
-        t_file_stats *stats = file_stats_get_without_following_symlinks(names[i]);
+        t_file_stats *stats = file_stats_retrieve(names[i], KEEP_SYMLINK, METADATA_BASIC);
         file_entry_array_push(array_sut, file_entry_create_from_stats(names[i], stats));
         file_stats_destroy(&stats);
     }
@@ -1003,7 +993,7 @@ void register_file_entry_suite(void)
         CU_add_test(suite, "should_create_a_file_entry_from_stats", should_create_a_file_entry_from_stats);
         CU_add_test(suite, "should_copy_acl_type_from_stats_to_file_entry", should_copy_acl_type_from_stats_to_file_entry);
         CU_add_test(suite, "should_set_optional_metadata_from_symlink_stats", should_set_optional_metadata_from_symlink_stats);
-        CU_add_test(suite, "should_ignore_null_arguments_when_setting_optional_metadata", should_ignore_null_arguments_when_setting_optional_metadata);
+        CU_add_test(suite, "should_create_an_invalid_entry_when_stats_are_missing", should_create_an_invalid_entry_when_stats_are_missing);
         CU_add_test(suite, "should_not_retrieve_the_link_target_when_creating_a_file_entry_from_symlink_stats", should_not_retrieve_the_link_target_when_creating_a_file_entry_from_symlink_stats);
         CU_add_test(suite, "should_create_file_entry_array_correctly", should_create_file_entry_array_correctly);
         CU_add_test(suite, "should_track_real_acls_in_a_file_entry_array", should_track_real_acls_in_a_file_entry_array);

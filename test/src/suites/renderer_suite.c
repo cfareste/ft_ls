@@ -1338,10 +1338,8 @@ static void should_render_access_date_in_long_format_with_u(void)
     const char *args[] = { "-lu", "file", NULL };
     get_parsed_arguments_result(2, args);
 
-    t_file_stats *stats = file_stats_get_without_following_symlinks("file");
+    t_file_stats *stats = file_stats_retrieve("file", KEEP_SYMLINK, METADATA_WITH_OWNER);
     t_file_entry *entry = file_entry_create_from_stats("file", stats);
-    file_stats_retrieve_optional_metadata(stats, 1);
-    file_entry_apply_optional_metadata(entry, stats, 1);
     t_file_entry_array *entries = file_entry_array_create();
     file_entry_array_push(entries, entry);
     t_render_context *context = render_context_create(parsed_arguments);

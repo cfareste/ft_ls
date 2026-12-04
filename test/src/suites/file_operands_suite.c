@@ -22,7 +22,7 @@ static void should_keep_duplicate_operands_and_their_own_stats(void)
 {
     const t_vfs_mock_entry tree[] = { MOCK_FILE("file"), MOCK_NULL_TERMINATOR() };
     const char *args[] = { "-U", "file", "", "file", NULL };
-    t_listing_options policy = options_parse(args).options;
+    t_listing_options policy = options_parse(args).listing;
     vfs_mock_setup(tree);
     t_file_operands *set = file_operands_parse(args, 3, policy);
 
@@ -42,7 +42,7 @@ static void should_keep_duplicate_operands_and_their_own_stats(void)
 
 static void should_keep_the_implicit_directory_without_retrieving_metadata(void)
 {
-    t_file_operands *set = file_operands_parse(NULL, 0, options_parse(NULL).options);
+    t_file_operands *set = file_operands_parse(NULL, 0, options_parse(NULL).listing);
     t_operand operand = file_operands_get_at(set, OPERANDS_DIRECTORIES, 0);
     CU_ASSERT_STRING_EQUAL(operand.name, ".");
     CU_ASSERT_PTR_NULL(operand.stats);
@@ -58,7 +58,7 @@ static void should_group_followed_links_by_resolved_type(void)
     };
     const char *args[] = { "link", NULL };
     vfs_mock_setup(tree);
-    t_listing_options policy = options_parse(args).options;
+    t_listing_options policy = options_parse(args).listing;
     t_file_operands *set = file_operands_parse(args, 1, policy);
     CU_ASSERT_EQUAL(file_stats_get_type(file_operands_get_at(set, OPERANDS_DIRECTORIES, 0).stats),
         FILE_TYPE_DIRECTORY);
@@ -72,7 +72,7 @@ static void should_group_followed_links_by_resolved_type(void)
 
 static void should_reject_invalid_input_and_return_empty_views(void)
 {
-    t_listing_options policy = options_parse(NULL).options;
+    t_listing_options policy = options_parse(NULL).listing;
     CU_ASSERT_PTR_NULL(file_operands_parse(NULL, -1, policy));
     CU_ASSERT_PTR_NULL(file_operands_parse(NULL, 1, policy));
     CU_ASSERT_PTR_NULL(file_operands_get_at(NULL, OPERANDS_FILES, 0).name);

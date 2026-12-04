@@ -8,11 +8,10 @@
 
 struct s_scanner_context
 {
-    int retrieve_optional_metadata;
+    t_metadata_level metadata_level;
     int sort_by_time;
     int recurse;
     int color_files;
-    int retrieve_author;
     int filter_hidden_files;
 };
 
@@ -38,29 +37,25 @@ static int should_skip_entry(const t_scan_state *state, const t_dir_entry *entry
     return state->context->filter_hidden_files && directory_is_entry_hidden_file(entry);
 }
 
-static void retrieve_entry_metadata(t_scan_state *state, t_file_entry *entry, const char *path)
+static t_file_entry *create_entry_from_metadata(t_scan_state *state, const char *name, const char *path)
 {
-    t_file_stats *stats = file_stats_get_without_following_symlinks(path);
-    if (stats == NULL)
+    if (path == NULL)
+        path = name;
+    t_file_stats *stats = file_stats_retrieve(path, KEEP_SYMLINK, state->context->metadata_level);
+    if (stats == NULL || file_stats_target_retrieval_failed(stats))
     {
+        file_stats_report_target_error(stats, path);
         record_failed_entry(state, path);
-        return;
     }
 
-    file_entry_apply_basic_metadata(entry, stats);
-    if (state->context->retrieve_optional_metadata)
-    {
-        const int owner = state->context->retrieve_author;
-        if (file_stats_retrieve_optional_metadata(stats, owner) == METADATA_FAILED)
-            record_failed_entry(state, path);
-        file_entry_apply_optional_metadata(entry, stats, owner);
-    }
+    t_file_entry *entry = file_entry_create_from_stats(name, stats);
     file_stats_destroy(&stats);
+    return entry;
 }
 
 static int should_retrieve_entry_stats(const t_scanner_context *context, const t_file_type type)
 {
-    return context->retrieve_optional_metadata
+    return context->metadata_level != METADATA_BASIC
             || context->sort_by_time
             || (type == FILE_TYPE_UNKNOWN && (context->recurse || context->color_files))
             || (context->color_files && (type == FILE_TYPE_REGULAR || type == FILE_TYPE_DIRECTORY));
@@ -82,22 +77,20 @@ static void append_entry(t_scan_state *state, const t_dir_entry *directory_entry
     const char *entry_name = directory_get_entry_name(directory_entry);
     const t_file_type type = directory_get_entry_type(directory_entry);
     const int should_retrieve_stats = should_retrieve_entry_stats(state->context, type);
-    t_file_entry *entry = file_entry_create(entry_name);
+    t_file_entry *entry;
     char *path = NULL;
 
     if (needs_full_path(state, should_retrieve_stats, type))
         path = build_full_path_with_lengths(state->directory_path, state->directory_path_length,
-            entry_name, file_entry_get_name_length(entry));
+            entry_name, ft_strlen(entry_name));
 
     if (should_retrieve_stats)
-    {
-        const char *stats_path = path;
-        if (stats_path == NULL)
-            stats_path = entry_name;
-        retrieve_entry_metadata(state, entry, stats_path);
-    }
+        entry = create_entry_from_metadata(state, entry_name, path);
     else
+    {
+        entry = file_entry_create(entry_name);
         file_entry_set_type(entry, type);
+    }
 
     if (state->context->color_files && file_entry_get_type(entry) == FILE_TYPE_SYMLINK)
         file_entry_set_owned_path(entry, path);
@@ -145,11 +138,10 @@ t_scanner_context *scanner_context_create(const t_parsed_arguments *parsed_argum
 {
     t_scanner_context *context = ft_safe_calloc(1, sizeof(t_scanner_context));
 
-    context->retrieve_optional_metadata = parsed_arguments_get_format(parsed_arguments) == FORMAT_LONG;
+    context->metadata_level = parsed_arguments_get_metadata_level(parsed_arguments);
     context->sort_by_time = parsed_arguments_get_sort_type(parsed_arguments) == SORT_TIME;
     context->recurse = parsed_arguments_should_recurse(parsed_arguments);
     context->color_files = parsed_arguments_should_color_files(parsed_arguments);
-    context->retrieve_author = parsed_arguments_should_print_owner(parsed_arguments);
     context->filter_hidden_files = parsed_arguments_should_filter_hidden_files(parsed_arguments);
 
     return context;

@@ -976,6 +976,9 @@ static void should_retrieve_advanced_stats_with_long_format(void)
     const char *arguments[] = { "-l", "link", NULL };
     get_parsed_arguments_result(2, arguments);
 
+    CU_ASSERT_TRUE(result_has_failed(parsed_arguments_result));
+    CU_ASSERT_PTR_NULL(result_get_error_context(parsed_arguments_result));
+    CU_ASSERT_PTR_NOT_NULL(sut);
     CU_ASSERT(verify_that_the_error_printed_is("ft_ls: cannot read symbolic link '%s': %s\n", "link", strerror(EINVAL)));
 }
 

@@ -12,17 +12,20 @@ struct s_parsed_arguments
     t_file_operands *operands;
 };
 
+static t_result *handle_invalid_option(const char option)
+{
+    report_invalid_option(option);
+    return result_create_failed(NULL, NULL);
+}
+
 t_result *parse_arguments(const int num_of_arguments, const char *const *arguments)
 {
     if (num_of_arguments < 0 || arguments == NULL)
         return NULL;
 
-    const t_options_parse_result option_result = options_parse(arguments);
+    const t_options option_result = options_parse(arguments);
     if (option_result.invalid_option != '\0')
-    {
-        report_invalid_option(option_result.invalid_option);
-        return result_create_failed(NULL, NULL);
-    }
+        return handle_invalid_option(option_result.invalid_option);
 
     t_parsed_arguments *parsed_arguments = ft_safe_calloc(1, sizeof(t_parsed_arguments));
     const int num_of_file_operands = num_of_arguments - option_result.option_argument_count;
@@ -31,7 +34,7 @@ t_result *parse_arguments(const int num_of_arguments, const char *const *argumen
     parsed_arguments->operands = file_operands_parse(arguments, num_of_file_operands, parsed_arguments->options);
 
     if (file_operands_failed(parsed_arguments->operands))
-        return result_create_failed(parsed_arguments, file_operands_get_failed_path(parsed_arguments->operands));
+        return result_create_failed(parsed_arguments, NULL);
     return result_create_successful(parsed_arguments);
 }
 
@@ -41,6 +44,14 @@ const t_file_operands *parsed_arguments_get_operands(const t_parsed_arguments *a
         return NULL;
 
     return arguments->operands;
+}
+
+t_metadata_level parsed_arguments_get_metadata_level(const t_parsed_arguments *arguments)
+{
+    if (arguments == NULL)
+        return METADATA_BASIC;
+
+    return options_get_metadata_level(&arguments->options);
 }
 
 t_format parsed_arguments_get_format(const t_parsed_arguments *arguments)

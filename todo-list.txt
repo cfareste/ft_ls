@@ -1,17 +1,4 @@
 TODO:
-29. Limpiar identity caché y stdout buffer en application y no en ft_ls.c
-30. Tiene sentido que listing_policy tenga sort_policy en vez de ir por separado?
-31. Usar void en el sorter en vez de en file_operands
-32. Mirar si la condición de file_entry_apply_long_metadata (retrieve_author) está en varios sitios y dejarla solo en file_stats
-33. Se puede usar la caché sin calloc?
-34. owner se puede unificar con load_metadata_long
-
-35. get_default_options que devuelva t_options, no parsed
-36. explicit_time o sort_option?
-37. Realmente hace falta un error_context en el fail de parsed_args?
-38. Unificar apply_format_or_sort a parse_short_option
-39. En parsed_arguments, extraer función para manejar opción inválida
-
 40. Reordenar funciones de file_operands para que estén más cohesionadas por "temática"
 41. Renombrar original -> otra cosa en file_operands
 
@@ -32,6 +19,7 @@ TODO:
 54. Renombrar padded_text
 
 55. Limpiar update_array_metadata
+57. Tiene sentido hacer safe strdup de la caché en parsed args y así se puede limpiar la caché donde sea?
 19. Añadir tests faltantes a lo que haya sin tests
 
 

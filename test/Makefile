@@ -95,6 +95,7 @@ ROOT_SRCS = application.c \
 			directory.c \
 			date.c \
 			identity.c \
+			file_info.c \
 			file_stats.c \
 			file_entry.c \
 			file_entry_array.c \

@@ -48,18 +48,31 @@ static void resolve_options(t_listing_options *options, const t_sort_type sort_o
         options->format = FORMAT_COLUMNS;
 }
 
-static t_listing_options default_listing_options(void)
+static t_options get_default_options(void)
 {
-    return (t_listing_options){
-        .format = FORMAT_SINGLE_COLUMN,
-        .sort = {
-            .type = SORT_NAME,
-            .time_type = TIME_MTIME,
-            .reverse = 0
+    return (t_options){
+        .listing = {
+            .format = FORMAT_SINGLE_COLUMN,
+            .sort = {
+                .type = SORT_NAME,
+                .time_type = TIME_MTIME,
+                .reverse = 0
+            },
+            .print_owner = 1,
+            .filter_hidden_files = 1
         },
-        .print_owner = 1,
-        .filter_hidden_files = 1
+        .option_argument_count = 0,
+        .invalid_option = '\0'
     };
+}
+
+t_metadata_level options_get_metadata_level(const t_listing_options *options)
+{
+    if (options == NULL || options->format != FORMAT_LONG)
+        return METADATA_BASIC;
+    if (options->print_owner)
+        return METADATA_WITH_OWNER;
+    return METADATA_WITHOUT_OWNER;
 }
 
 int options_is_option_argument(const char *argument)
@@ -67,14 +80,10 @@ int options_is_option_argument(const char *argument)
     return argument != NULL && argument[0] == '-' && argument[1] != '\0';
 }
 
-t_options_parse_result options_parse(const char *const *arguments)
+t_options options_parse(const char *const *arguments)
 {
     t_sort_type sort_option = SORT_NOT_SET;
-    t_options_parse_result result = {
-        .options = default_listing_options(),
-        .option_argument_count = 0,
-        .invalid_option = '\0'
-    };
+    t_options result = get_default_options();
 
     for (int i = 0; arguments != NULL && arguments[i] != NULL; i++)
     {
@@ -84,13 +93,13 @@ t_options_parse_result options_parse(const char *const *arguments)
         result.option_argument_count++;
         if (ft_are_string_equals(arguments[i], COLOR_OPTION))
         {
-            result.options.color_files = 1;
+            result.listing.color_files = 1;
             continue;
         }
 
         for (int j = 1; arguments[i][j] != '\0'; j++)
         {
-            if (parse_short_option(&result.options, &sort_option, arguments[i][j]))
+            if (parse_short_option(&result.listing, &sort_option, arguments[i][j]))
                 continue;
 
             result.invalid_option = arguments[i][j];
@@ -98,6 +107,6 @@ t_options_parse_result options_parse(const char *const *arguments)
         }
     }
 
-    resolve_options(&result.options, sort_option);
+    resolve_options(&result.listing, sort_option);
     return result;
 }

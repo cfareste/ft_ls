@@ -8,12 +8,11 @@ struct s_file_operands
 {
     t_operand *original;
     size_t count;
-    void **files;
-    void **directories;
+    t_operand **files;
+    t_operand **directories;
     size_t file_count;
     size_t directory_count;
     int failed;
-    const char *failed_path;
 };
 
 static int compare_file_operand_entries_by_name(const void *first_item, const void *second_item)
@@ -40,22 +39,6 @@ static int compare_file_operand_entries_by_access_time(const void *first_item, c
     return compare_dated_names(file_stats_get_access_date(first->stats), file_stats_get_access_date(second->stats), first->name, second->name);
 }
 
-static void retrieve_optional_metadata(t_file_operands *operands, const int print_owner)
-{
-    for (size_t i = 0; i < operands->count; i++)
-    {
-        t_file_stats *stats = operands->original[i].stats;
-        if (stats == NULL)
-            continue;
-        if (file_stats_retrieve_optional_metadata(stats, print_owner) == METADATA_FAILED)
-        {
-            operands->failed = 1;
-            if (operands->failed_path == NULL)
-                operands->failed_path = operands->original[i].name;
-        }
-    }
-}
-
 static int is_directory_operand(const t_file_type type, const int immediate_dirs)
 {
     return type == FILE_TYPE_DIRECTORY && !immediate_dirs;
@@ -69,12 +52,18 @@ static void group_operands(t_file_operands *operands, const t_listing_options op
     if (implicit_directory)
         directory_count = 1;
 
-    operands->files = ft_safe_calloc(operands->count, sizeof(void *));
+    operands->files = ft_safe_calloc(operands->count, sizeof(t_operand *));
     operands->directories = operands->files + operands->count - directory_count;
     for (size_t i = 0; i < operands->count; i++)
     {
         t_operand *item = &operands->original[i];
         const t_file_type type = file_stats_get_type(item->stats);
+
+        if (file_stats_target_retrieval_failed(item->stats))
+        {
+            file_stats_report_target_error(item->stats, item->name);
+            operands->failed = 1;
+        }
         if (implicit_directory || is_directory_operand(type, options.immediate_dirs))
             operands->directories[operands->directory_count++] = item;
         else if (file_stats_is_valid(item->stats))
@@ -88,8 +77,8 @@ static void sort_groups(const t_file_operands *set, const t_sort_policy sort)
 {
     const t_comparator_fn compare = sort_get_comparator(sort, compare_file_operand_entries_by_name,
         compare_file_operand_entries_by_modification_time, compare_file_operand_entries_by_access_time);
-    sort_pointer_array(set->files, set->file_count, sort, compare);
-    sort_pointer_array(set->directories, set->directory_count, sort, compare);
+    sort_pointer_array((void *)set->files, set->file_count, sort, compare);
+    sort_pointer_array((void *)set->directories, set->directory_count, sort, compare);
 }
 
 static void copy_names(const t_file_operands *operands, const char *const *arguments, const int count)
@@ -108,12 +97,16 @@ static void copy_names(const t_file_operands *operands, const char *const *argum
     }
 }
 
-static void retrieve_basic_metadata(const t_file_operands *operands, const int follow_links)
+static void retrieve_operand_metadata(const t_file_operands *operands, const t_listing_options *options)
 {
-    t_file_stats *(*const retrieve)(const char *) = follow_links ? file_stats_get : file_stats_get_without_following_symlinks;
+    const t_symlink_policy links = options->dereference_symlinks ? FOLLOW_DIRECTORY_SYMLINK : KEEP_SYMLINK;
+    const t_metadata_level level = options_get_metadata_level(options);
 
     for (size_t i = 0; i < operands->count; i++)
-        operands->original[i].stats = retrieve(operands->original[i].name);
+    {
+        t_operand *operand = &operands->original[i];
+        operand->stats = file_stats_retrieve(operand->name, links, level);
+    }
 }
 
 t_file_operands *file_operands_parse(const char *const *arguments, const int num_of_operands, const t_listing_options options)
@@ -128,9 +121,7 @@ t_file_operands *file_operands_parse(const char *const *arguments, const int num
     copy_names(operands, arguments, num_of_operands);
     const int implicit_directory = num_of_operands == 0 && !options.immediate_dirs;
     if (!implicit_directory)
-        retrieve_basic_metadata(operands, options.dereference_symlinks);
-    if (options.format == FORMAT_LONG)
-        retrieve_optional_metadata(operands, options.print_owner);
+        retrieve_operand_metadata(operands, &options);
     group_operands(operands, options, implicit_directory);
     sort_groups(operands, options.sort);
 
@@ -153,9 +144,9 @@ t_operand file_operands_get_at(const t_file_operands *operands, const t_operand_
     if (index >= file_operands_get_count(operands, group))
         return (t_operand){0};
     if (group == OPERANDS_FILES)
-        return *(const t_operand *)operands->files[index];
+        return *operands->files[index];
     if (group == OPERANDS_DIRECTORIES)
-        return *(const t_operand *)operands->directories[index];
+        return *operands->directories[index];
     return operands->original[index];
 }
 
@@ -176,14 +167,6 @@ int file_operands_contains(const t_file_operands *operands, const char *path)
 int file_operands_failed(const t_file_operands *operands)
 {
     return operands == NULL || operands->failed;
-}
-
-const char *file_operands_get_failed_path(const t_file_operands *operands)
-{
-    if (operands == NULL)
-        return NULL;
-
-    return operands->failed_path;
 }
 
 void file_operands_destroy(t_file_operands **operands_ptr)

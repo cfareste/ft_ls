@@ -1,3 +1,4 @@
+#include <string.h>
 #include "parsed_arguments.h"
 #include "suites.h"
 #include "CUnit/CUnit.h"
@@ -1950,7 +1951,7 @@ static void should_report_multiple_major_errors_for_stat_and_readlink_failures_o
     };
     vfs_mock_setup(vfs);
 
-    const char *arguments[] = { "-l", "failed", "link", "good", "link2", NULL };
+    const char *arguments[] = { "-l", "link", "failed", "good", "link2", NULL };
     get_parsed_arguments_result(5, arguments);
     const int result = application_run(parsed_arguments_result);
 
@@ -6984,6 +6985,24 @@ static void should_limit_system_calls_to_the_requested_operation(void)
     }
 }
 
+static void should_keep_operand_identities_alive_after_application_run(void)
+{
+    const t_vfs_mock_entry tree[] = {
+        MOCK_FILE_WITH_STATS("file", MOCK_AUTHOR("alice"), MOCK_GROUP("staff")),
+        MOCK_NULL_TERMINATOR()
+    };
+    const char *args[] = { "-l", "file", NULL };
+
+    vfs_mock_setup(tree);
+    get_parsed_arguments_result(2, args);
+    CU_ASSERT_EQUAL(application_run(parsed_arguments_result), FT_LS_APPLICATION_SUCCESS);
+
+    const t_file_operands *operands = parsed_arguments_get_operands(parsed_arguments);
+    const t_operand file = file_operands_get_at(operands, OPERANDS_FILES, 0);
+    CU_ASSERT_STRING_EQUAL(file_stats_get_author(file.stats), "alice");
+    CU_ASSERT_STRING_EQUAL(file_stats_get_group(file.stats), "staff");
+}
+
 void register_application_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, test_setup, test_teardown);
@@ -6992,6 +7011,7 @@ void register_application_suite(void)
     {
         CU_add_test(suite, "lazy metadata on first long listing", should_retrieve_only_metadata_needed_for_long_rows);
         CU_add_test(suite, "calls required by each listing", should_limit_system_calls_to_the_requested_operation);
+        CU_add_test(suite, "operand identities survive application_run", should_keep_operand_identities_alive_after_application_run);
         CU_add_test(suite, "should_apply_R_l_a_t_r_color", should_apply_R_l_a_t_r_color);
         CU_add_test(suite, "should_apply_R_g_a_u_r_color", should_apply_R_g_a_u_r_color);
         CU_add_test(suite, "should_apply_g_u_t_r_a_color", should_apply_g_u_t_r_a_color);
