@@ -1,9 +1,10 @@
-#include <pwd.h>
 #include <grp.h>
+#include <pwd.h>
 #include "mocks.h"
 
 struct passwd *getpwuid_mock(uid_t uid)
 {
+    trace_call("getpwuid", NULL);
     static struct passwd password;
     const char *author = vfs_mock_author_name(uid);
 
@@ -22,6 +23,7 @@ struct passwd *getpwuid_mock(uid_t uid)
 
 struct group *getgrgid_mock(gid_t gid)
 {
+    trace_call("getgrgid", NULL);
     static struct group group;
     static char *members[] = { NULL };
     const char *group_name = vfs_mock_group_name(gid);

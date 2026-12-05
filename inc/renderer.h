@@ -1,6 +1,6 @@
 #pragma once
 
-#include "file_entry.h"
+#include "file_entry_array.h"
 #include "parsed_arguments.h"
 
 typedef struct s_render_context t_render_context;

@@ -34,6 +34,8 @@ SRCS = ft_isdigit.c \
 		ft_isascii.c \
 		ft_isdigit.c \
 		ft_isprint.c \
+		ft_ceil_div.c \
+		ft_clamp.c \
 		ft_itoa.c \
 		ft_matrix.c \
 		ft_memchr.c \
@@ -55,6 +57,9 @@ SRCS = ft_isdigit.c \
 		ft_strlcpy.c \
 		ft_is_str_empty.c \
 		ft_is_valid_path.c \
+		ft_count_digits.c \
+		ft_min.c \
+		ft_max.c \
 		ft_strlen.c \
 		ft_strmapi.c \
 		ft_strncmp.c \

@@ -1,11 +1,12 @@
 #include <errno.h>
 #include <string.h>
-#include <sys/xattr.h>
 #include <sys/types.h>
 #include "mocks.h"
 
 ssize_t lgetxattr_mock(const char *path, const char *name, void *value, size_t size)
 {
+    trace_call("lgetxattr", path);
+    trace_call("attribute", name);
     if (path == NULL || name == NULL)
     {
         errno = EFAULT;

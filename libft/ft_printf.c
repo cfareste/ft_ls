@@ -10,10 +10,10 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "libft.h"
 #include <errno.h>
 #include <stdarg.h>
 #include <unistd.h>
+#include "libft.h"
 
 static int	handle_parameter(char const *str, int *pos, va_list *args,
 		t_ft_printf_flags *flags, int is_long)

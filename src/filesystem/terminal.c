@@ -1,5 +1,5 @@
-#include <sys/ioctl.h>
 #include <unistd.h>
+#include <sys/ioctl.h>
 #include "terminal.h"
 
 int terminal_stdout_is_terminal(void)

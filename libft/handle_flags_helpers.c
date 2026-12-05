@@ -11,7 +11,6 @@
 /* ************************************************************************** */
 
 #include "libft.h"
-#include <stdlib.h>
 
 static void	set_flag(char flag, t_ft_printf_flags *flags)
 {
@@ -29,19 +28,15 @@ static void	set_flag(char flag, t_ft_printf_flags *flags)
 
 static int	get_number(char const *str, int *pos)
 {
-	int		start_pos;
-	int		final_num;
-	char	*num_substr;
+	int	number;
 
-	start_pos = *pos;
+	number = 0;
 	while (ft_isdigit(str[*pos]))
-		*pos = *pos + 1;
-	num_substr = ft_substr(str, start_pos, *pos - start_pos);
-	if (!num_substr)
-		return (-1);
-	final_num = ft_atoi(num_substr);
-	free(num_substr);
-	return (final_num);
+	{
+		number = number * 10 + (str[*pos] - '0');
+		(*pos)++;
+	}
+	return (number);
 }
 
 int	count_flags(char const *str, int *pos, t_ft_printf_flags *flags)
@@ -72,5 +67,5 @@ void	reset_flags(t_ft_printf_flags *flags)
 	flags->hashtag = 0;
 	flags->zero = 0;
 	flags->width = 0;
-	flags->precision = -2;
+	flags->precision = FT_PRECISION_UNSET;
 }

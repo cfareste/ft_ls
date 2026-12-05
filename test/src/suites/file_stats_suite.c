@@ -1,8 +1,9 @@
-#include "suites.h"
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
+#include <string.h>
 #include "mocks.h"
+#include "suites.h"
+#include "identity.h"
 #include "file_stats.h"
+#include "CUnit/CUnit.h"
 
 #define SUITE_NAME "file_stats"
 #define LINK_BUFFER_SIZE 300
@@ -22,7 +23,7 @@ static void should_create_file_stats_correctly(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get("valid_file");
+    t_file_stats *stats = file_stats_retrieve("valid_file", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
     CU_ASSERT_PTR_NOT_NULL(stats);
     CU_ASSERT(verify_that_no_error_was_printed());
@@ -41,11 +42,11 @@ static void should_detect_the_acl_type_for_each_file(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
-    t_file_stats *no_acl = file_stats_get("no_acl");
-    t_file_stats *unknown_acl = file_stats_get("unknown_acl");
-    t_file_stats *selinux_only = file_stats_get("selinux_only");
-    t_file_stats *real_acl = file_stats_get("real_acl");
-    t_file_stats *access_denied_with_selinux = file_stats_get("access_denied_with_selinux");
+    t_file_stats *no_acl = file_stats_retrieve("no_acl", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *unknown_acl = file_stats_retrieve("unknown_acl", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *selinux_only = file_stats_retrieve("selinux_only", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *real_acl = file_stats_retrieve("real_acl", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *access_denied_with_selinux = file_stats_retrieve("access_denied_with_selinux", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
 
     CU_ASSERT_EQUAL(file_stats_get_acl_type(no_acl), FILE_ACL_NONE);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(unknown_acl), FILE_ACL_UNKNOWN);
@@ -65,21 +66,21 @@ static void should_detect_default_posix_acl_and_probe_selinux_when_xattrs_are_un
 {
     const t_vfs_mock_entry vfs[] = {
         MOCK_DIR_DEFAULT_ACL("default_acl"),
-        MOCK_FILE("default_acl_on_file"),
+        MOCK_FILE_WITH_STATS("default_acl_on_file", .xattrs = MOCK_DEFAULT_ACL_XATTRS),
         MOCK_FILE_UNSUPPORTED_WITH_SELINUX_ACL("unsupported_posix_with_selinux"),
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
-    t_file_stats *default_acl = file_stats_get("default_acl");
-    t_file_stats *default_acl_on_file = file_stats_get("default_acl_on_file");
-    t_file_stats *unsupported_posix_with_selinux = file_stats_get("unsupported_posix_with_selinux");
+    t_file_stats *default_acl = file_stats_retrieve("default_acl", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *default_acl_on_file = file_stats_retrieve("default_acl_on_file", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *unsupported_posix_with_selinux = file_stats_retrieve("unsupported_posix_with_selinux", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
 
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(default_acl));
     CU_ASSERT_EQUAL(file_stats_get_acl_type(default_acl), FILE_ACL_REAL);
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(default_acl_on_file));
     CU_ASSERT_EQUAL(file_stats_get_acl_type(default_acl_on_file), FILE_ACL_NONE);
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(unsupported_posix_with_selinux));
     CU_ASSERT_EQUAL(file_stats_get_acl_type(unsupported_posix_with_selinux), FILE_ACL_SELINUX_ONLY);
-    CU_ASSERT_FALSE(file_stats_acl_retrieval_failed(default_acl));
-    CU_ASSERT_FALSE(file_stats_acl_retrieval_failed(default_acl_on_file));
-    CU_ASSERT_FALSE(file_stats_acl_retrieval_failed(unsupported_posix_with_selinux));
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&default_acl);
@@ -95,11 +96,11 @@ static void should_only_check_selinux_attributes_for_symlinks(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
-    t_file_stats *stats = file_stats_get_without_following_symlinks("link");
+    t_file_stats *stats = file_stats_retrieve("link", KEEP_SYMLINK, METADATA_WITH_OWNER);
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(stats));
     CU_ASSERT_EQUAL(file_stats_get_acl_type(stats), FILE_ACL_SELINUX_ONLY);
-    CU_ASSERT_FALSE(file_stats_acl_retrieval_failed(stats));
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&stats);
@@ -116,21 +117,20 @@ static void should_classify_acl_retrieval_errors(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *permission_denied = file_stats_get("permission_denied");
-    t_file_stats *missing_xattr_target = file_stats_get("missing_xattr_target");
-    t_file_stats *unsupported = file_stats_get("unsupported");
-    t_file_stats *unexpected = file_stats_get("unexpected");
+    t_file_stats *permission_denied = file_stats_retrieve("permission_denied", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *missing_xattr_target = file_stats_retrieve("missing_xattr_target", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *unsupported = file_stats_retrieve("unsupported", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *unexpected = file_stats_retrieve("unexpected", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
 
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(permission_denied));
     CU_ASSERT_EQUAL(file_stats_get_acl_type(permission_denied), FILE_ACL_UNKNOWN);
-    CU_ASSERT_FALSE(file_stats_acl_retrieval_failed(permission_denied));
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(missing_xattr_target));
     CU_ASSERT_EQUAL(file_stats_get_acl_type(missing_xattr_target), FILE_ACL_UNKNOWN);
-    CU_ASSERT_FALSE(file_stats_acl_retrieval_failed(missing_xattr_target));
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(unsupported));
     CU_ASSERT_EQUAL(file_stats_get_acl_type(unsupported), FILE_ACL_NONE);
-    CU_ASSERT_FALSE(file_stats_acl_retrieval_failed(unsupported));
-    CU_ASSERT_EQUAL(file_stats_get_acl_type(unexpected), FILE_ACL_NONE);
-    CU_ASSERT_TRUE(file_stats_acl_retrieval_failed(unexpected));
-    CU_ASSERT(verify_that_the_error_printed_is(
-        "ft_ls: '%s': %s\n", "unexpected", strerror(EIO)));
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(unexpected));
+    CU_ASSERT_EQUAL(file_stats_get_acl_type(unexpected), FILE_ACL_UNKNOWN);
+    CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&permission_denied);
     file_stats_destroy(&missing_xattr_target);
@@ -140,8 +140,8 @@ static void should_classify_acl_retrieval_errors(void)
 
 static void should_return_NULL_when_creating_file_stats_with_a_NULL_path(void)
 {
-    const t_file_stats *stats = file_stats_get(NULL);
-    const t_file_stats *no_following_stats = file_stats_get_without_following_symlinks(NULL);
+    const t_file_stats *stats = file_stats_retrieve(NULL, FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    const t_file_stats *no_following_stats = file_stats_retrieve(NULL, KEEP_SYMLINK, METADATA_BASIC);
 
     CU_ASSERT_PTR_NULL(stats);
     CU_ASSERT_PTR_NULL(no_following_stats);
@@ -150,8 +150,8 @@ static void should_return_NULL_when_creating_file_stats_with_a_NULL_path(void)
 
 static void should_return_NULL_when_creating_file_stats_with_an_empty_path(void)
 {
-    const t_file_stats *stats = file_stats_get("");
-    const t_file_stats *no_following_stats = file_stats_get_without_following_symlinks("");
+    const t_file_stats *stats = file_stats_retrieve("", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    const t_file_stats *no_following_stats = file_stats_retrieve("", KEEP_SYMLINK, METADATA_BASIC);
 
     CU_ASSERT_PTR_NULL(stats);
     CU_ASSERT_PTR_NULL(no_following_stats);
@@ -166,7 +166,7 @@ static void should_destroy_file_stats_correctly(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get("valid_file");
+    t_file_stats *stats = file_stats_retrieve("valid_file", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
     file_stats_destroy(&stats);
 
@@ -211,15 +211,15 @@ static void should_return_permissions_for_a_file_and_directory(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *file_stats = file_stats_get("file");
-    t_file_stats *directory_stats = file_stats_get("dir");
-    t_file_stats *setuid_stats = file_stats_get("setuid");
-    t_file_stats *setgid_stats = file_stats_get("setgid");
-    t_file_stats *sticky_stats = file_stats_get("sticky");
-    t_file_stats *setuid_setgid_stats = file_stats_get("setuid_setgid");
-    t_file_stats *setgid_sticky_stats = file_stats_get("setgid_sticky");
-    t_file_stats *setuid_sticky_stats = file_stats_get("setuid_sticky");
-    t_file_stats *all_special_bits_stats = file_stats_get("all_special_bits");
+    t_file_stats *file_stats = file_stats_retrieve("file", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *directory_stats = file_stats_retrieve("dir", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *setuid_stats = file_stats_retrieve("setuid", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *setgid_stats = file_stats_retrieve("setgid", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *sticky_stats = file_stats_retrieve("sticky", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *setuid_setgid_stats = file_stats_retrieve("setuid_setgid", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *setgid_sticky_stats = file_stats_retrieve("setgid_sticky", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *setuid_sticky_stats = file_stats_retrieve("setuid_sticky", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *all_special_bits_stats = file_stats_retrieve("all_special_bits", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
     CU_ASSERT_EQUAL(file_stats_get_permissions(file_stats),
         PERM_OWNER_READ | PERM_OWNER_WRITE | PERM_GROUP_READ);
@@ -263,7 +263,7 @@ static void should_return_permissions_for_a_file_and_directory(void)
 
 static void should_return_unknown_file_type_when_a_NULL_file_stats_are_specified(void)
 {
-    const t_file_type invalid = file_stats_get_file_type(NULL);
+    const t_file_type invalid = file_stats_get_type(NULL);
 
     CU_ASSERT_EQUAL(invalid, FILE_TYPE_UNKNOWN);
     CU_ASSERT(verify_that_no_error_was_printed());
@@ -282,19 +282,19 @@ static void should_return_the_file_stats_of_the_specified_non_link_files(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *reg_file_stats = file_stats_get("reg_file");
-    t_file_stats *dir_stats = file_stats_get("dir");
-    t_file_stats *chardevice_stats = file_stats_get("char_device");
-    t_file_stats *blockdevice_stats = file_stats_get("block_device");
-    t_file_stats *fifo_stats = file_stats_get("pipe");
-    t_file_stats *socket_stats = file_stats_get("socket");
+    t_file_stats *reg_file_stats = file_stats_retrieve("reg_file", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *dir_stats = file_stats_retrieve("dir", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *chardevice_stats = file_stats_retrieve("char_device", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *blockdevice_stats = file_stats_retrieve("block_device", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *fifo_stats = file_stats_retrieve("pipe", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *socket_stats = file_stats_retrieve("socket", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(reg_file_stats), FILE_TYPE_REGULAR);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(dir_stats), FILE_TYPE_DIRECTORY);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(chardevice_stats), FILE_TYPE_CHARDEVICE);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(blockdevice_stats), FILE_TYPE_BLOCKDEVICE);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(fifo_stats), FILE_TYPE_FIFO);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(socket_stats), FILE_TYPE_SOCKET);
+    CU_ASSERT_EQUAL(file_stats_get_type(reg_file_stats), FILE_TYPE_REGULAR);
+    CU_ASSERT_EQUAL(file_stats_get_type(dir_stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(chardevice_stats), FILE_TYPE_CHARDEVICE);
+    CU_ASSERT_EQUAL(file_stats_get_type(blockdevice_stats), FILE_TYPE_BLOCKDEVICE);
+    CU_ASSERT_EQUAL(file_stats_get_type(fifo_stats), FILE_TYPE_FIFO);
+    CU_ASSERT_EQUAL(file_stats_get_type(socket_stats), FILE_TYPE_SOCKET);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&reg_file_stats);
@@ -322,17 +322,17 @@ static void should_return_link_file_stats_if_the_specified_files_are_symlinks_to
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *reg_link_stats = file_stats_get("sym_reg");
-    t_file_stats *char_link_stats = file_stats_get("sym_char");
-    t_file_stats *block_link_stats = file_stats_get("sym_block");
-    t_file_stats *pipe_link_stats = file_stats_get("sym_pipe");
-    t_file_stats *sock_link_stats = file_stats_get("sym_sock");
+    t_file_stats *reg_link_stats = file_stats_retrieve("sym_reg", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *char_link_stats = file_stats_retrieve("sym_char", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *block_link_stats = file_stats_retrieve("sym_block", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *pipe_link_stats = file_stats_retrieve("sym_pipe", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *sock_link_stats = file_stats_retrieve("sym_sock", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(reg_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(char_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(block_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(pipe_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(sock_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(reg_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(char_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(block_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(pipe_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(sock_link_stats), FILE_TYPE_SYMLINK);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&reg_link_stats);
@@ -351,9 +351,9 @@ static void should_return_directory_file_stats_if_the_specified_files_are_symlin
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *dir_link_stats = file_stats_get("sym_dir");
+    t_file_stats *dir_link_stats = file_stats_retrieve("sym_dir", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(dir_link_stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(dir_link_stats), FILE_TYPE_DIRECTORY);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&dir_link_stats);
@@ -367,9 +367,9 @@ static void should_return_link_file_stats_if_the_specified_file_is_a_broken_syml
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *broken_link_stats = file_stats_get("brokenLink");
+    t_file_stats *broken_link_stats = file_stats_retrieve("brokenLink", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(broken_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(broken_link_stats), FILE_TYPE_SYMLINK);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&broken_link_stats);
@@ -383,9 +383,9 @@ static void should_return_link_file_stats_if_the_specified_file_is_a_looped_syml
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *looped_link_stats = file_stats_get("loopedLink");
+    t_file_stats *looped_link_stats = file_stats_retrieve("loopedLink", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(looped_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(looped_link_stats), FILE_TYPE_SYMLINK);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&looped_link_stats);
@@ -404,11 +404,11 @@ static void should_return_the_correct_file_stats_if_the_specified_files_are_mult
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *file_link_stats = file_stats_get("fileLink2");
-    t_file_stats *dir_link_stats = file_stats_get("dirLink2");
+    t_file_stats *file_link_stats = file_stats_retrieve("fileLink2", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *dir_link_stats = file_stats_retrieve("dirLink2", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(file_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(dir_link_stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(file_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(dir_link_stats), FILE_TYPE_DIRECTORY);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&file_link_stats);
@@ -440,39 +440,39 @@ static void should_always_return_link_file_stats_when_retrieving_stats_without_f
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *reg_stats = file_stats_get_without_following_symlinks("reg");
-    t_file_stats *dir_stats = file_stats_get_without_following_symlinks("dir");
-    t_file_stats *charDev_stats = file_stats_get_without_following_symlinks("char_device");
-    t_file_stats *blockDev_stats = file_stats_get_without_following_symlinks("block_device");
-    t_file_stats *pipe_stats = file_stats_get_without_following_symlinks("pipe");
-    t_file_stats *socket_stats = file_stats_get_without_following_symlinks("socket");
-    t_file_stats *symReg_stats = file_stats_get_without_following_symlinks("sym_reg");
-    t_file_stats *symDir_stats = file_stats_get_without_following_symlinks("sym_dir");
-    t_file_stats *symChar_stats = file_stats_get_without_following_symlinks("sym_char");
-    t_file_stats *symBlock_stats = file_stats_get_without_following_symlinks("sym_block");
-    t_file_stats *symPipe_stats = file_stats_get_without_following_symlinks("sym_pipe");
-    t_file_stats *symSocket_stats = file_stats_get_without_following_symlinks("sym_sock");
-    t_file_stats *broken_link_stats = file_stats_get_without_following_symlinks("brokenLink");
-    t_file_stats *looped_link_stats = file_stats_get_without_following_symlinks("loopedLink");
-    t_file_stats *multiReg_stats = file_stats_get_without_following_symlinks("regLink2");
-    t_file_stats *multiDir_stats = file_stats_get_without_following_symlinks("dirLink2");
+    t_file_stats *reg_stats = file_stats_retrieve("reg", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *dir_stats = file_stats_retrieve("dir", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *charDev_stats = file_stats_retrieve("char_device", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *blockDev_stats = file_stats_retrieve("block_device", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *pipe_stats = file_stats_retrieve("pipe", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *socket_stats = file_stats_retrieve("socket", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *symReg_stats = file_stats_retrieve("sym_reg", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *symDir_stats = file_stats_retrieve("sym_dir", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *symChar_stats = file_stats_retrieve("sym_char", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *symBlock_stats = file_stats_retrieve("sym_block", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *symPipe_stats = file_stats_retrieve("sym_pipe", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *symSocket_stats = file_stats_retrieve("sym_sock", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *broken_link_stats = file_stats_retrieve("brokenLink", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *looped_link_stats = file_stats_retrieve("loopedLink", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *multiReg_stats = file_stats_retrieve("regLink2", KEEP_SYMLINK, METADATA_BASIC);
+    t_file_stats *multiDir_stats = file_stats_retrieve("dirLink2", KEEP_SYMLINK, METADATA_BASIC);
 
-    CU_ASSERT_EQUAL(file_stats_get_file_type(reg_stats), FILE_TYPE_REGULAR);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(dir_stats), FILE_TYPE_DIRECTORY);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(charDev_stats), FILE_TYPE_CHARDEVICE);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(blockDev_stats), FILE_TYPE_BLOCKDEVICE);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(pipe_stats), FILE_TYPE_FIFO);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(socket_stats), FILE_TYPE_SOCKET);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symReg_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symDir_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symChar_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symBlock_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symPipe_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(symSocket_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(broken_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(looped_link_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(multiReg_stats), FILE_TYPE_SYMLINK);
-    CU_ASSERT_EQUAL(file_stats_get_file_type(multiDir_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(reg_stats), FILE_TYPE_REGULAR);
+    CU_ASSERT_EQUAL(file_stats_get_type(dir_stats), FILE_TYPE_DIRECTORY);
+    CU_ASSERT_EQUAL(file_stats_get_type(charDev_stats), FILE_TYPE_CHARDEVICE);
+    CU_ASSERT_EQUAL(file_stats_get_type(blockDev_stats), FILE_TYPE_BLOCKDEVICE);
+    CU_ASSERT_EQUAL(file_stats_get_type(pipe_stats), FILE_TYPE_FIFO);
+    CU_ASSERT_EQUAL(file_stats_get_type(socket_stats), FILE_TYPE_SOCKET);
+    CU_ASSERT_EQUAL(file_stats_get_type(symReg_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(symDir_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(symChar_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(symBlock_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(symPipe_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(symSocket_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(broken_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(looped_link_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(multiReg_stats), FILE_TYPE_SYMLINK);
+    CU_ASSERT_EQUAL(file_stats_get_type(multiDir_stats), FILE_TYPE_SYMLINK);
     CU_ASSERT(verify_that_no_error_was_printed());
 
     file_stats_destroy(&reg_stats);
@@ -514,8 +514,8 @@ static void should_return_the_modification_date_for_a_file_and_directory(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *file_stats = file_stats_get("file");
-    t_file_stats *directory_stats = file_stats_get_without_following_symlinks("dir");
+    t_file_stats *file_stats = file_stats_retrieve("file", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *directory_stats = file_stats_retrieve("dir", KEEP_SYMLINK, METADATA_BASIC);
     const t_date file_date = file_stats_get_modification_date(file_stats);
     const t_date directory_date = file_stats_get_modification_date(directory_stats);
 
@@ -542,7 +542,7 @@ static void should_return_the_allocated_blocks_for_a_file(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get("file");
+    t_file_stats *stats = file_stats_retrieve("file", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
     CU_ASSERT_EQUAL(file_stats_get_blocks(stats), 17);
     CU_ASSERT(verify_that_no_error_was_printed());
@@ -568,9 +568,9 @@ static void should_return_major_and_minor_device_numbers(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *char_stats = file_stats_get("char");
-    t_file_stats *block_stats = file_stats_get("block");
-    t_file_stats *regular_stats = file_stats_get("regular");
+    t_file_stats *char_stats = file_stats_retrieve("char", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *block_stats = file_stats_retrieve("block", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *regular_stats = file_stats_retrieve("regular", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
     const t_device char_device = file_stats_get_device(char_stats);
     const t_device block_device = file_stats_get_device(block_stats);
     const t_device regular_device = file_stats_get_device(regular_stats);
@@ -602,8 +602,8 @@ static void should_return_the_link_count_for_a_file_and_directory(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *file_stats = file_stats_get("file");
-    t_file_stats *directory_stats = file_stats_get("dir");
+    t_file_stats *file_stats = file_stats_retrieve("file", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *directory_stats = file_stats_retrieve("dir", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
 
     CU_ASSERT_EQUAL(file_stats_get_link_count(file_stats), 3);
     CU_ASSERT_EQUAL(file_stats_get_link_count(directory_stats), 4);
@@ -615,7 +615,7 @@ static void should_return_the_link_count_for_a_file_and_directory(void)
 
 static void should_return_NULL_for_the_target_pointed_by_a_symlink_if_NULL_stats_are_passed(void)
 {
-    CU_ASSERT_PTR_NULL(file_stats_get_target_pointed_by_link(NULL));
+    CU_ASSERT_PTR_NULL(file_stats_get_link_target(NULL));
 }
 
 static void should_return_false_for_target_retrieval_failed_if_NULL_stats_are_passed(void)
@@ -631,9 +631,9 @@ static void should_return_NULL_for_the_target_pointed_by_a_symlink_if_stats_of_a
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get_without_following_symlinks("noLink");
+    t_file_stats *stats = file_stats_retrieve("noLink", KEEP_SYMLINK, METADATA_WITH_OWNER);
 
-    CU_ASSERT_PTR_NULL(file_stats_get_target_pointed_by_link(stats));
+    CU_ASSERT_PTR_NULL(file_stats_get_link_target(stats));
     CU_ASSERT_FALSE(file_stats_target_retrieval_failed(stats));
 
     file_stats_destroy(&stats);
@@ -653,9 +653,9 @@ static void should_return_the_target_pointed_by_a_symlink(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get_without_following_symlinks("link");
+    t_file_stats *stats = file_stats_retrieve("link", KEEP_SYMLINK, METADATA_WITH_OWNER);
 
-    CU_ASSERT_STRING_EQUAL(file_stats_get_target_pointed_by_link(stats), long_target);
+    CU_ASSERT_STRING_EQUAL(file_stats_get_link_target(stats), long_target);
     CU_ASSERT_FALSE(file_stats_target_retrieval_failed(stats));
 
     file_stats_destroy(&stats);
@@ -669,11 +669,13 @@ static void should_return_true_for_target_retrieval_failed_if_readlink_fails(voi
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get_without_following_symlinks("failingLink");
+    t_file_stats *stats = file_stats_retrieve("failingLink", KEEP_SYMLINK, METADATA_WITH_OWNER);
 
-    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(stats));
-    CU_ASSERT_PTR_NULL(file_stats_get_target_pointed_by_link(stats));
+    CU_ASSERT_PTR_NULL(file_stats_get_link_target(stats));
     CU_ASSERT_TRUE(file_stats_target_retrieval_failed(stats));
+    CU_ASSERT(verify_that_no_error_was_printed());
+    errno = ENOENT;
+    file_stats_report_target_error(stats, "failingLink");
     CU_ASSERT(verify_that_the_error_printed_is(
         "ft_ls: cannot read symbolic link '%s': %s\n",
         "failingLink", strerror(EACCES)
@@ -695,7 +697,7 @@ static void should_return_the_author_of_a_file(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get("file");
+    t_file_stats *stats = file_stats_retrieve("file", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
 
     CU_ASSERT_STRING_EQUAL(file_stats_get_author(stats), "alice");
     CU_ASSERT(verify_that_no_error_was_printed());
@@ -711,7 +713,7 @@ static void should_return_the_author_id_if_the_author_is_not_found(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get("file");
+    t_file_stats *stats = file_stats_retrieve("file", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
 
     CU_ASSERT_STRING_EQUAL(file_stats_get_author(stats), "12345");
 
@@ -731,7 +733,7 @@ static void should_return_the_group_of_a_file(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get_without_following_symlinks("file");
+    t_file_stats *stats = file_stats_retrieve("file", KEEP_SYMLINK, METADATA_WITH_OWNER);
 
     CU_ASSERT_STRING_EQUAL(file_stats_get_group(stats), "developers");
     CU_ASSERT(verify_that_no_error_was_printed());
@@ -747,7 +749,7 @@ static void should_return_the_group_id_if_the_group_is_not_found(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get_without_following_symlinks("file");
+    t_file_stats *stats = file_stats_retrieve("file", KEEP_SYMLINK, METADATA_WITH_OWNER);
 
     CU_ASSERT_STRING_EQUAL(file_stats_get_group(stats), "12345");
 
@@ -768,8 +770,8 @@ static void should_return_the_size_for_a_file_and_directory(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *file_stats = file_stats_get("file");
-    t_file_stats *directory_stats = file_stats_get_without_following_symlinks("dir");
+    t_file_stats *file_stats = file_stats_retrieve("file", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    t_file_stats *directory_stats = file_stats_retrieve("dir", KEEP_SYMLINK, METADATA_BASIC);
 
     CU_ASSERT_EQUAL(file_stats_get_size(file_stats), 12345);
     CU_ASSERT_EQUAL(file_stats_get_size(directory_stats), 67890);
@@ -793,13 +795,13 @@ static void should_return_NULL_when_an_error_accessing_a_file_occurs(void)
     };
     vfs_mock_setup(vfs);
 
-    CU_ASSERT_PTR_NULL(file_stats_get("noPermissions"));
-    CU_ASSERT_PTR_NULL(file_stats_get("badAddress"));
-    CU_ASSERT_PTR_NULL(file_stats_get("symlinkLoop"));
-    CU_ASSERT_PTR_NULL(file_stats_get("nameTooLong"));
-    CU_ASSERT_PTR_NULL(file_stats_get("nonExisting"));
-    CU_ASSERT_PTR_NULL(file_stats_get("noMemory"));
-    CU_ASSERT_PTR_NULL(file_stats_get("notADirectory"));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("noPermissions", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("badAddress", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("symlinkLoop", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("nameTooLong", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("nonExisting", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("noMemory", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("notADirectory", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC));
     CU_ASSERT(verify_that_the_error_printed_is(
         "ft_ls: cannot access '%s': %s\n"
         "ft_ls: cannot access '%s': %s\n"
@@ -831,12 +833,12 @@ static void should_return_NULL_when_an_error_accessing_a_file_without_following_
     };
     vfs_mock_setup(vfs);
 
-    CU_ASSERT_PTR_NULL(file_stats_get_without_following_symlinks("noPermissions"));
-    CU_ASSERT_PTR_NULL(file_stats_get_without_following_symlinks("badAddress"));
-    CU_ASSERT_PTR_NULL(file_stats_get_without_following_symlinks("nameTooLong"));
-    CU_ASSERT_PTR_NULL(file_stats_get_without_following_symlinks("nonExisting"));
-    CU_ASSERT_PTR_NULL(file_stats_get_without_following_symlinks("noMemory"));
-    CU_ASSERT_PTR_NULL(file_stats_get_without_following_symlinks("notADirectory"));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("noPermissions", KEEP_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("badAddress", KEEP_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("nameTooLong", KEEP_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("nonExisting", KEEP_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("noMemory", KEEP_SYMLINK, METADATA_BASIC));
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("notADirectory", KEEP_SYMLINK, METADATA_BASIC));
     CU_ASSERT(verify_that_the_error_printed_is(
         "ft_ls: cannot access '%s': %s\n"
         "ft_ls: cannot access '%s': %s\n"
@@ -861,13 +863,14 @@ static void should_return_NULL_when_an_error_reading_symbolic_links_occurs(void)
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *stats = file_stats_get_without_following_symlinks("failingLink");
+    t_file_stats *stats = file_stats_retrieve("failingLink", KEEP_SYMLINK, METADATA_WITH_OWNER);
 
-    const char *target = file_stats_get_target_pointed_by_link(stats);
-    const char *retried_target = file_stats_get_target_pointed_by_link(stats);
+    const char *target = file_stats_get_link_target(stats);
+    const char *retried_target = file_stats_get_link_target(stats);
 
     CU_ASSERT_PTR_NULL(target);
     CU_ASSERT_PTR_NULL(retried_target);
+    file_stats_report_target_error(stats, "failingLink");
     CU_ASSERT(verify_that_the_error_printed_is(
         "ft_ls: cannot read symbolic link '%s': %s\n",
         "failingLink", strerror(EACCES)
@@ -885,7 +888,7 @@ static void should_retain_access_and_modification_dates_with_nanoseconds(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
-    t_file_stats *stats = file_stats_get_without_following_symlinks("file");
+    t_file_stats *stats = file_stats_retrieve("file", KEEP_SYMLINK, METADATA_BASIC);
 
     const t_date access_date = file_stats_get_access_date(stats);
     const t_date modification_date = file_stats_get_modification_date(stats);
@@ -900,12 +903,100 @@ static void should_retain_access_and_modification_dates_with_nanoseconds(void)
     file_stats_destroy(&stats);
 }
 
+static void should_cache_colliding_identities_and_failed_acl_lookups(void)
+{
+    const t_vfs_mock_entry tree[] = {
+        MOCK_FILE_WITH_STATS("first", MOCK_UID(9000), MOCK_GID(9000)),
+        MOCK_FILE_WITH_STATS("collision", MOCK_UID(9256), MOCK_GID(9256)),
+        MOCK_ENTRY_WITH_STATS("repeated", DEFAULT_FILE_MODE, NULL, NULL,
+            ((t_vfs_mock_errors){ .lgetxattr_errno = EIO }), MOCK_UID(9000), MOCK_GID(9000)),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(tree);
+    identity_clear();
+    t_file_stats *first = file_stats_retrieve("first", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *collision = file_stats_retrieve("collision", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    trace_start();
+    t_file_stats *repeated = file_stats_retrieve("repeated", KEEP_SYMLINK, METADATA_WITH_OWNER);
+
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(first));
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(collision));
+    CU_ASSERT_FALSE(file_stats_target_retrieval_failed(repeated));
+    CU_ASSERT_EQUAL(file_stats_get_acl_type(repeated), FILE_ACL_UNKNOWN);
+    CU_ASSERT(verify_that_no_error_was_printed());
+    CU_ASSERT_STRING_EQUAL(trace_finish(), "lstat repeated\nlgetxattr repeated\nattribute system.posix_acl_access\n");
+    CU_ASSERT_STRING_EQUAL(file_stats_get_author(collision), "9256");
+    CU_ASSERT_STRING_EQUAL(file_stats_get_group(first), "9000");
+    CU_ASSERT_PTR_EQUAL(file_stats_get_author(first), file_stats_get_author(repeated));
+    CU_ASSERT_PTR_EQUAL(file_stats_get_group(first), file_stats_get_group(repeated));
+    file_stats_destroy(&repeated);
+    file_stats_destroy(&collision);
+    file_stats_destroy(&first);
+}
+
+static void should_distinguish_unrecognized_file_modes_from_missing_stats(void)
+{
+    const t_vfs_mock_entry tree[] = {
+        MOCK_ENTRY("unknown", 0644, NULL, NULL, NO_ERRORS),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(tree);
+    t_file_stats *stats = file_stats_retrieve("unknown", KEEP_SYMLINK, METADATA_BASIC);
+    CU_ASSERT_PTR_NOT_NULL(stats);
+    CU_ASSERT_EQUAL(file_stats_get_type(stats), FILE_TYPE_UNKNOWN);
+    CU_ASSERT_FALSE(file_stats_is_valid(stats));
+    CU_ASSERT(verify_that_no_error_was_printed());
+    file_stats_destroy(&stats);
+}
+
+static void should_return_neutral_metadata_for_missing_stats(void)
+{
+    CU_ASSERT_EQUAL(file_stats_get_acl_type(NULL), FILE_ACL_UNKNOWN);
+    CU_ASSERT_EQUAL(file_stats_get_access_date(NULL).timestamp, 0);
+    CU_ASSERT_FALSE(file_stats_is_valid(NULL));
+}
+
+static void should_prefer_a_directory_default_acl_over_selinux_after_denied_access_acl(void)
+{
+    const t_vfs_mock_xattr attributes[] = {
+        { .name = "system.posix_acl_access", .error = EACCES },
+        { .name = "system.posix_acl_default", .size = 1 },
+        { .name = "security.selinux", .size = 1 },
+        { .name = NULL }
+    };
+    const t_vfs_mock_entry tree[] = {
+        MOCK_DIR_WITH_STATS("dir", NULL, .xattrs = attributes),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(tree);
+    t_file_stats *stats = file_stats_retrieve("dir", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    CU_ASSERT_EQUAL(file_stats_get_acl_type(stats), FILE_ACL_REAL);
+    CU_ASSERT(verify_that_no_error_was_printed());
+    file_stats_destroy(&stats);
+}
+
+static void should_resolve_user_and_group_ids_independently_after_clearing_identities(void)
+{
+    CU_ASSERT_STRING_EQUAL(identity_get_author(1000), "alice");
+    CU_ASSERT_STRING_EQUAL(identity_get_group(1000), "developers");
+    identity_clear();
+    CU_ASSERT_STRING_EQUAL(identity_get_group(1001), "1001");
+    CU_ASSERT_STRING_EQUAL(identity_get_author(1001), "bob");
+    CU_ASSERT_STRING_EQUAL(identity_get_author(1000), "alice");
+    CU_ASSERT_STRING_EQUAL(identity_get_group(1000), "developers");
+}
+
 void register_file_stats_suite(void)
 {
     const CU_pSuite suite = CU_add_suite_with_setup_and_teardown(SUITE_NAME, NULL, NULL, test_setup, NULL);
 
     if (suite != NULL)
     {
+        CU_add_test(suite, "prefer a directory default acl over selinux after denied access acl", should_prefer_a_directory_default_acl_over_selinux_after_denied_access_acl);
+        CU_add_test(suite, "resolve user and group ids independently after clearing identities", should_resolve_user_and_group_ids_independently_after_clearing_identities);
+        CU_add_test(suite, "distinguish unrecognized file modes from missing stats", should_distinguish_unrecognized_file_modes_from_missing_stats);
+        CU_add_test(suite, "return neutral metadata for missing stats", should_return_neutral_metadata_for_missing_stats);
+        CU_add_test(suite, "cached collisions and ACL failure", should_cache_colliding_identities_and_failed_acl_lookups);
         CU_add_test(suite, "should_retain_access_and_modification_dates_with_nanoseconds", should_retain_access_and_modification_dates_with_nanoseconds);
         CU_add_test(suite, "should_create_file_stats_correctly", should_create_file_stats_correctly);
         CU_add_test(suite, "should_detect_the_acl_type_for_each_file", should_detect_the_acl_type_for_each_file);

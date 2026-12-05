@@ -48,7 +48,7 @@ static int	check_padding_difference(char *num_str, t_ft_printf_flags *flags)
 	is_zero = !ft_strncmp(num_str, "0", ft_strlen(num_str));
 	has_hex_prefix = ((!is_zero && flags->hashtag) * 2);
 	has_sign = num_str[0] == '-' || flags->space || flags->plus;
-	if (flags->precision != -2)
+	if (flags->precision != FT_PRECISION_UNSET)
 		padding = flags->precision;
 	else if (!flags->minus && flags->zero)
 		padding = flags->width - has_sign - has_hex_prefix;
@@ -90,13 +90,4 @@ int	print_hex_prefix(int fd, unsigned int n, char specifier)
 		return (print_raw_string(fd, "0X"));
 	else
 		return (print_raw_string(fd, "0x"));
-}
-
-int	check_for_signs_flags(long n, t_ft_printf_flags *flags)
-{
-	if (flags->plus && n >= 0 && print_raw_char(flags->fd, '+') == -1)
-		return (-1);
-	if (!flags->plus && flags->space && n >= 0 && print_raw_char(flags->fd, ' ') == -1)
-		return (-1);
-	return (0);
 }

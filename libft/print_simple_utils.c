@@ -1,7 +1,7 @@
 /* ************************************************************************** */
 /*                                                                            */
 /*                                                        :::      ::::::::   */
-/*   print_simple_utils_bonus.c                         :+:      :+:    :+:   */
+/*   print_simple_utils.c                               :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
 /*   By: cfidalgo <cfidalgo@student.42barcel>       +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
@@ -10,19 +10,10 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "libft.h"
 #include <limits.h>
+#include "libft.h"
 
-static char *format_unsigned_decimal(char *end, unsigned long number)
-{
-    *--end = '\0';
-    do
-    {
-        *--end = '0' + number % 10;
-        number /= 10;
-    } while (number != 0);
-    return end;
-}
+#define DECIMAL_BUFFER_SIZE (sizeof(unsigned long) * CHAR_BIT + 2)
 
 int	print_character(char c, t_ft_printf_flags *flags)
 {
@@ -50,79 +41,64 @@ int	print_character(char c, t_ft_printf_flags *flags)
 	return (bytes_written);
 }
 
-static int	print_sig_number_string(char *num_str, t_ft_printf_flags *flags, long n)
+static int	print_decimal(char *digits, unsigned long magnitude,
+		char prefix, t_ft_printf_flags *flags)
 {
-	int	byt_wri;
-	int	wdt_wri;
+	int	spaces;
+	int	written;
 
-	if (flags->minus)
+	if (!flags->width && flags->precision == FT_PRECISION_UNSET
+		&& !flags->plus && !flags->space)
+		return (print_raw_string(flags->fd, digits));
+	spaces = 0;
+	if (!flags->minus && flags->width
+		&& (!flags->zero || flags->precision != FT_PRECISION_UNSET))
 	{
-		if (check_for_signs_flags(n, flags) == -1)
+		spaces = print_width(flags->fd, calc_total_width(digits, flags, 0), ' ');
+		if (spaces < 0)
 			return (-1);
-		byt_wri = print_precised_number(num_str, flags, n);
-		if (byt_wri == -1)
-			return (-1);
-		wdt_wri = print_width(flags->fd, calc_total_width(num_str, flags, byt_wri), ' ');
-		if (wdt_wri == -1)
-			return (-1);
-		return (byt_wri + wdt_wri);
 	}
-	wdt_wri = 0;
-	if ((!flags->zero && flags->width)
-		|| (flags->zero && flags->precision != -2 && flags->width))
-		wdt_wri = print_width(flags->fd, calc_total_width(num_str, flags, 0), ' ');
-	if (wdt_wri == -1 || check_for_signs_flags(n, flags) == -1)
+	if (prefix && print_raw_char(flags->fd, prefix) < 0)
 		return (-1);
-	byt_wri = print_precised_number(num_str, flags, n);
-	if (byt_wri == -1)
+	written = print_precised_number(digits, flags, magnitude);
+	if (written < 0)
 		return (-1);
-	return (byt_wri + wdt_wri);
-}
-
-static int	print_uns_nbr_string(char *num_str, t_ft_printf_flags *flags, unsigned long n)
-{
-	int	byt_wri;
-	int	wdt_wri;
-
 	if (flags->minus)
+		spaces = print_width(flags->fd, calc_total_width(digits, flags, written), ' ');
+	if (spaces < 0)
+		return (-1);
+	return (spaces + written);
+}
+
+int	print_number(long number, t_ft_printf_flags *flags)
+{
+	char			buffer[DECIMAL_BUFFER_SIZE];
+	char			*digits;
+	unsigned long	magnitude;
+	char			prefix;
+
+	magnitude = (unsigned long)number;
+	if (number < 0)
+		magnitude = 0UL - magnitude;
+	digits = ft_write_digits(buffer + DECIMAL_BUFFER_SIZE - 1, magnitude);
+	prefix = 0;
+	if (number < 0)
 	{
-		byt_wri = print_precised_number(num_str, flags, n);
-		if (byt_wri == -1)
-			return (-1);
-		wdt_wri = print_width(flags->fd, calc_total_width(num_str, flags, byt_wri), ' ');
-		if (wdt_wri == -1)
-			return (-1);
-		return (byt_wri + wdt_wri);
+		digits--;
+		*digits = '-';
 	}
-	wdt_wri = 0;
-	if ((!flags->zero && flags->width)
-		|| (flags->zero && flags->precision != -2 && flags->width))
-		wdt_wri = print_width(flags->fd, calc_total_width(num_str, flags, 0), ' ');
-	if (wdt_wri == -1)
-		return (-1);
-	byt_wri = print_precised_number(num_str, flags, n);
-	if (byt_wri == -1)
-		return (-1);
-	return (byt_wri + wdt_wri);
+	else if (flags->plus)
+		prefix = '+';
+	else if (flags->space)
+		prefix = ' ';
+	return (print_decimal(digits, magnitude, prefix, flags));
 }
 
-int print_number(long number, t_ft_printf_flags *flags)
+int	print_unsigned_number(unsigned long number, t_ft_printf_flags *flags)
 {
-    char buffer[sizeof(unsigned long) * CHAR_BIT + 2];
-    const unsigned long magnitude = number < 0
-        ? 0UL - (unsigned long)number
-        : (unsigned long)number;
-    char *digits = format_unsigned_decimal(buffer + sizeof(buffer), magnitude);
+	char	buffer[DECIMAL_BUFFER_SIZE];
+	char	*digits;
 
-    if (number < 0)
-        *--digits = '-';
-    return print_sig_number_string(digits, flags, number);
-}
-
-int print_unsigned_number(unsigned long number, t_ft_printf_flags *flags)
-{
-    char buffer[sizeof(unsigned long) * CHAR_BIT + 1];
-    char *digits = format_unsigned_decimal(buffer + sizeof(buffer), number);
-
-    return print_uns_nbr_string(digits, flags, number);
+	digits = ft_write_digits(buffer + DECIMAL_BUFFER_SIZE - 1, number);
+	return (print_decimal(digits, number, 0, flags));
 }

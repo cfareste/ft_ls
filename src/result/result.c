@@ -1,6 +1,6 @@
 #include <stdlib.h>
-#include "result.h"
 #include "libft.h"
+#include "result.h"
 
 struct s_result
 {

@@ -1,8 +1,8 @@
 #include <errno.h>
 #include <string.h>
 #include <unistd.h>
-#include "error_reporter.h"
 #include "libft.h"
+#include "error_reporter.h"
 
 #define APPLICATION_PREFIX "ft_ls"
 #define OPENING_DIRECTORY_ERROR "cannot open directory"
@@ -13,12 +13,14 @@
 
 static void report_error(const char *error_message, const char *file_path)
 {
+    const int error = errno;
+
     ft_fprintf(STDERR_FILENO, "%s: %s", APPLICATION_PREFIX, error_message);
 
     if (!ft_is_str_empty(file_path))
         ft_fprintf(STDERR_FILENO, " '%s'", file_path);
 
-    ft_fprintf(STDERR_FILENO, ": %s\n", strerror(errno));
+    ft_fprintf(STDERR_FILENO, ": %s\n", strerror(error));
 }
 
 void report_opening_directory_error(const char *directory_path)
@@ -44,11 +46,6 @@ void report_access_file_error(const char *file_path)
 void report_read_symbolic_link_error(const char *file_path)
 {
     report_error(READING_SYMBOLIC_LINK_ERROR, file_path);
-}
-
-void report_acl_error(const char *file_path)
-{
-    ft_fprintf(STDERR_FILENO, "%s: '%s': %s\n", APPLICATION_PREFIX, file_path, strerror(errno));
 }
 
 void report_invalid_option(const char option)

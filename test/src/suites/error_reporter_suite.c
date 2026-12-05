@@ -1,8 +1,8 @@
+#include <string.h>
+#include "mocks.h"
 #include "suites.h"
 #include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
 #include "error_reporter.h"
-#include "mocks.h"
 
 #define SUITE_NAME "error_reporter"
 #define OPEN_DIRECTORY_ERROR_PREFIX "ft_ls: cannot open directory"

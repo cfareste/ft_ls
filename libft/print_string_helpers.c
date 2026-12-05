@@ -14,7 +14,7 @@
 
 void	process_precision(char *str, t_ft_printf_flags *flags)
 {
-	if (flags->precision == -2)
+	if (flags->precision == FT_PRECISION_UNSET)
 		flags->precision = ft_strlen(str);
 }
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "parsed_arguments.h"
+#include "result.h"
 
 typedef enum e_ft_ls_application_status
 {

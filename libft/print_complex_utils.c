@@ -10,8 +10,10 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+#include <limits.h>
 #include "libft.h"
-#include <stdlib.h>
+
+#define HEX_DIGITS(type) ((sizeof(type) * CHAR_BIT + 3) / 4)
 
 int	print_string(char *str, t_ft_printf_flags *flags)
 {
@@ -46,20 +48,15 @@ int	print_pointer(void *ptr, t_ft_printf_flags *flags)
 {
 	unsigned long	ptr_value;
 	int				num_length;
-	char			*num_str;
+	char			num_str[HEX_DIGITS(unsigned long) + 3];
 
 	if (!ptr)
 		return (print_string("0x0", flags));
 	ptr_value = (unsigned long) ptr;
 	num_length = calculate_total_hex_num_length(ptr_value) + ft_strlen("0x");
-	num_str = malloc(num_length + 1);
-	if (!num_str)
-		return (-1);
 	ft_memcpy(num_str, "0x", 2);
 	puthex_in_str(num_str, ptr_value, num_length);
-	num_length = print_string(num_str, flags);
-	free(num_str);
-	return (num_length);
+	return (print_string(num_str, flags));
 }
 
 static int	print_hex_str(char *n_str, t_ft_printf_flags *flags, char sp, unsigned int n)
@@ -81,7 +78,7 @@ static int	print_hex_str(char *n_str, t_ft_printf_flags *flags, char sp, unsigne
 	}
 	wdt_wri = 0;
 	if ((!flags->zero && flags->width)
-		|| (flags->zero && flags->precision != -2 && flags->width))
+		|| (flags->zero && flags->precision != FT_PRECISION_UNSET && flags->width))
 		wdt_wri = print_width(flags->fd, calc_total_width(n_str, flags, 0), ' ');
 	if (wdt_wri == -1 || (flags->hashtag && print_hex_prefix(flags->fd, n, sp) == -1))
 		return (-1);
@@ -93,17 +90,12 @@ static int	print_hex_str(char *n_str, t_ft_printf_flags *flags, char sp, unsigne
 
 int	print_hex_nbr(unsigned int n, char specifier, t_ft_printf_flags *flags)
 {
-	char	*num_str;
+	char	num_str[HEX_DIGITS(unsigned int) + 1];
 	int		num_length;
 
 	num_length = calculate_total_hex_num_length(n);
-	num_str = malloc(num_length + 1);
-	if (!num_str)
-		return (-1);
 	puthex_in_str(num_str, n, num_length);
 	if (specifier == 'X')
 		transform_hex_toupper(num_str);
-	num_length = print_hex_str(num_str, flags, specifier, n);
-	free(num_str);
-	return (num_length);
+	return (print_hex_str(num_str, flags, specifier, n));
 }

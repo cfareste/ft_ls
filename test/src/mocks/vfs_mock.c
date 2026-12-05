@@ -1,6 +1,6 @@
+#include <time.h>
 #include <errno.h>
 #include <stddef.h>
-#include <time.h>
 #include "libft.h"
 #include "mocks.h"
 

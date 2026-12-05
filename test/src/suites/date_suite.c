@@ -1,32 +1,19 @@
-#include <stdlib.h>
-#include <string.h>
 #include <time.h>
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
+#include <stdint.h>
+#include <stdlib.h>
 #include "date.h"
+#include "libft.h"
 #include "suites.h"
+#include "CUnit/CUnit.h"
 
 #define SUITE_NAME "date"
 #define UTC_TIMEZONE "UTC0"
 
 static char *original_timezone;
-static int had_original_timezone;
 
 static int set_up_utc_timezone(void)
 {
-    const char *timezone_local = getenv("TZ");
-
-    had_original_timezone = timezone_local != NULL;
-    original_timezone = NULL;
-    if (had_original_timezone)
-    {
-        original_timezone = strdup(timezone_local);
-        if (original_timezone == NULL)
-        {
-            CU_FAIL("Could not save the current timezone");
-            return -1;
-        }
-    }
+    original_timezone = ft_safe_strdup(getenv("TZ"));
     if (setenv("TZ", UTC_TIMEZONE, 1) != 0)
     {
         free(original_timezone);
@@ -42,14 +29,13 @@ static int restore_timezone(void)
 {
     int result;
 
-    if (had_original_timezone)
+    if (original_timezone != NULL)
         result = setenv("TZ", original_timezone, 1);
     else
         result = unsetenv("TZ");
     tzset();
     free(original_timezone);
     original_timezone = NULL;
-    had_original_timezone = 0;
     CU_ASSERT_EQUAL(result, 0);
     return 0;
 }
@@ -110,7 +96,7 @@ static void should_convert_year_boundary(void)
     CU_ASSERT_EQUAL(date.timestamp, timestamp);
 }
 
-static void should_map_every_month_abbreviation(void)
+static void should_parse_every_calendar_month(void)
 {
     static const time_t timestamps[] = {
         1704112496, 1706790896, 1709296496, 1711974896,
@@ -143,14 +129,37 @@ static void should_return_the_current_timestamp(void)
 
 static void should_compare_dates_by_seconds_then_nanoseconds(void)
 {
-    const t_date older_second = { .timestamp = 100, .nanoseconds = 999999999 };
-    const t_date older_fraction = { .timestamp = 101, .nanoseconds = 100 };
-    const t_date newer_fraction = { .timestamp = 101, .nanoseconds = 200 };
+    const t_date older_second = {
+        .timestamp = 100,
+        .nanoseconds = 999999999
+    };
+    const t_date older_fraction = {
+        .timestamp = 101,
+        .nanoseconds = 100
+    };
+    const t_date newer_fraction = {
+        .timestamp = 101,
+        .nanoseconds = 200
+    };
 
     CU_ASSERT(date_compare_newest_first(older_second, older_fraction) > 0);
     CU_ASSERT(date_compare_newest_first(newer_fraction, older_fraction) < 0);
     CU_ASSERT(date_compare_newest_first(older_fraction, newer_fraction) > 0);
     CU_ASSERT_EQUAL(date_compare_newest_first(newer_fraction, newer_fraction), 0);
+}
+
+static void should_return_an_empty_date_for_an_unrepresentable_calendar_time(void)
+{
+    const t_date date = date_from_time(INT64_MAX);
+
+    CU_ASSERT_EQUAL(date.timestamp, 0);
+    CU_ASSERT_EQUAL(date.year, 0);
+    CU_ASSERT_EQUAL(date.month, 0);
+    CU_ASSERT_EQUAL(date.day, 0);
+    CU_ASSERT_EQUAL(date.hour, 0);
+    CU_ASSERT_EQUAL(date.minute, 0);
+    CU_ASSERT_EQUAL(date.second, 0);
+    CU_ASSERT_EQUAL(date.nanoseconds, 0);
 }
 
 void register_date_suite(void)
@@ -160,11 +169,12 @@ void register_date_suite(void)
     if (suite == NULL)
         return ;
 
+    CU_add_test(suite, "return an empty date for an unrepresentable calendar time", should_return_an_empty_date_for_an_unrepresentable_calendar_time);
     CU_add_test(suite, "should_compare_dates_by_seconds_then_nanoseconds", should_compare_dates_by_seconds_then_nanoseconds);
     CU_add_test(suite, "should_convert_unix_epoch", should_convert_unix_epoch);
     CU_add_test(suite, "should_convert_leap_day_with_two_digit_day", should_convert_leap_day_with_two_digit_day);
     CU_add_test(suite, "should_convert_single_digit_day_and_month", should_convert_single_digit_day_and_month);
     CU_add_test(suite, "should_convert_year_boundary", should_convert_year_boundary);
-    CU_add_test(suite, "should_map_every_month_abbreviation", should_map_every_month_abbreviation);
+    CU_add_test(suite, "should_parse_every_calendar_month", should_parse_every_calendar_month);
     CU_add_test(suite, "should_return_the_current_timestamp", should_return_the_current_timestamp);
 }

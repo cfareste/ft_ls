@@ -1,13 +1,13 @@
+#include <errno.h>
 #include <dirent.h>
 #include <stdlib.h>
-#include <errno.h>
 #include "libft.h"
 #include "directory.h"
 #include "error_reporter.h"
 
 struct s_dir_entry
 {
-    struct dirent *entry;
+    const struct dirent *entry;
 };
 
 struct s_dir_stream
@@ -23,7 +23,7 @@ static t_dir_stream *handle_opendir_error(const char *path)
     return NULL;
 }
 
-static t_dir_entry *handle_readdir_error(const char *dir_name)
+static const t_dir_entry *handle_readdir_error(const char *dir_name)
 {
     report_reading_directory_error(dir_name);
     return NULL;
@@ -56,7 +56,7 @@ const t_dir_entry *directory_get_next_entry(t_dir_stream *dir_stream)
         return NULL;
 
     errno = 0;
-    struct dirent *entry = readdir(dir_stream->dir);
+    const struct dirent *entry = readdir(dir_stream->dir);
     if (has_readdir_failed(entry))
         return handle_readdir_error(dir_stream->dir_name);
 

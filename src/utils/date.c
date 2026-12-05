@@ -14,39 +14,43 @@ enum e_ctime_layout
     MONTH_COUNT = 12
 };
 
+static const char *const CTIME_MONTH_TOKENS[MONTH_COUNT] = {
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+};
+
 static int get_month_number(const char *month)
 {
-    static const char *months[] = {
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-    };
-
     for (int i = 0; i < MONTH_COUNT; i++)
     {
-        if (ft_strncmp(month, months[i], MONTH_LENGTH) == EQUAL_STRINGS)
+        if (ft_strncmp(month, CTIME_MONTH_TOKENS[i], MONTH_LENGTH) == EQUAL_STRINGS)
             return i + 1;
     }
     return 0;
 }
 
+t_date date_empty(void)
+{
+    return (t_date){0};
+}
 
 t_date date_from_time(const time_t timestamp)
 {
-    t_date date = {0};
     const char *str = ctime(&timestamp);
 
     if (str == NULL)
-        return date;
+        return date_empty();
 
-    date.day = ft_atoi(&str[DAY_OFFSET]);
-    date.month = get_month_number(&str[MONTH_OFFSET]);
-    date.year = ft_atoi(&str[YEAR_OFFSET]);
-    date.hour = ft_atoi(&str[HOUR_OFFSET]);
-    date.minute = ft_atoi(&str[MINUTE_OFFSET]);
-    date.second = ft_atoi(&str[SECOND_OFFSET]);
-    date.timestamp = timestamp;
-
-    return date;
+    return (t_date){
+        .day = ft_atoi(&str[DAY_OFFSET]),
+        .month = get_month_number(&str[MONTH_OFFSET]),
+        .year = ft_atoi(&str[YEAR_OFFSET]),
+        .hour = ft_atoi(&str[HOUR_OFFSET]),
+        .minute = ft_atoi(&str[MINUTE_OFFSET]),
+        .second = ft_atoi(&str[SECOND_OFFSET]),
+        .nanoseconds = 0,
+        .timestamp = timestamp
+    };
 }
 
 int date_compare_newest_first(const t_date first, const t_date second)

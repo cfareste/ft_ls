@@ -1,6 +1,7 @@
 #pragma once
 
-#include "file_entry.h"
+#include <stddef.h>
+#include "file_entry_array.h"
 #include "parsed_arguments.h"
 
 void render_padding(size_t width);

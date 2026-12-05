@@ -1,8 +1,7 @@
-#include "suites.h"
-#include "CUnit/CUnit.h"
-#include "CUnit/Basic.h"
-#include "directory.h"
 #include "mocks.h"
+#include "suites.h"
+#include "directory.h"
+#include "CUnit/CUnit.h"
 
 #define SUITE_NAME "directory"
 #define VALID_DIRECTORY_PATH "valid"
@@ -144,6 +143,9 @@ static void should_return_true_for_is_entry_empty_if_the_dir_entry_is_empty(void
 
     CU_ASSERT_PTR_EQUAL(first_entry, second_entry);
     CU_ASSERT_TRUE(directory_is_entry_empty(second_entry));
+    CU_ASSERT_EQUAL(directory_get_entry_type(second_entry), FILE_TYPE_UNKNOWN);
+    CU_ASSERT_PTR_NULL(directory_get_entry_name(second_entry));
+    CU_ASSERT_FALSE(directory_is_entry_hidden_file(second_entry));
     CU_ASSERT(verify_that_no_error_was_printed());
 }
 

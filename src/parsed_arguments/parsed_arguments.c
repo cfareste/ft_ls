@@ -1,369 +1,161 @@
 #include <stdlib.h>
-#include "parsed_arguments.h"
+#include "libft.h"
 #include "options.h"
 #include "file_operands.h"
-#include "terminal.h"
-#include "sorter.h"
 #include "error_reporter.h"
-#include "libft.h"
+#include "parsed_arguments.h"
 
 struct s_parsed_arguments
 {
-    t_options options;
-    char **file_operands;
-    t_file_stats **file_operands_stats;
-    int file_operands_stats_count;
-    t_file_stats **non_directory_file_operands_stats;
-    int has_implicit_default_operand;
-    int stdout_is_terminal;
-    char **non_directory_file_operands;
-    char **directory_file_operands;
+    t_listing_options options;
+    t_file_operands *operands;
 };
 
-typedef struct s_file_operand_sort_entry
+static t_result *handle_invalid_option(const char option)
 {
-    char *name;
-    t_file_stats *stats;
-} t_file_operand_sort_entry;
-
-static int compare_file_operand_entries_by_name(const void *first_item, const void *second_item)
-{
-    const t_file_operand_sort_entry *first = first_item;
-    const t_file_operand_sort_entry *second = second_item;
-
-    return ft_strcmp(first->name, second->name);
+    report_invalid_option(option);
+    return result_create_failed(NULL, NULL);
 }
 
-static int compare_file_operand_entries_by_modification_time(const void *first_item, const void *second_item)
-{
-    const t_file_operand_sort_entry *first = first_item;
-    const t_file_operand_sort_entry *second = second_item;
-    const int comparison = date_compare_newest_first(file_stats_get_modification_date(first->stats), file_stats_get_modification_date(second->stats));
-
-    return comparison == 0 ? compare_file_operand_entries_by_name(first, second) : comparison;
-}
-
-static int compare_file_operand_entries_by_access_time(const void *first_item, const void *second_item)
-{
-    const t_file_operand_sort_entry *first = first_item;
-    const t_file_operand_sort_entry *second = second_item;
-    const int comparison = date_compare_newest_first(file_stats_get_access_date(first->stats), file_stats_get_access_date(second->stats));
-
-    return comparison == 0 ? compare_file_operand_entries_by_name(first, second) : comparison;
-}
-
-static int has_failed_to_access_a_file_operand(char **file_operands, t_file_stats **file_operands_stats, const int has_implicit_default_operand)
-{
-    if (has_implicit_default_operand)
-        return 0;
-
-    for (unsigned int i = 0; file_operands[i] != NULL; i++)
-    {
-        if (file_stats_get_file_type(file_operands_stats[i]) == FILE_TYPE_UNKNOWN)
-        {
-            return 1;
-        }
-    }
-
-    return 0;
-}
-
-static t_result *create_parsing_arguments_result(t_parsed_arguments *parsed_arguments)
-{
-    const int skip_implicit_operand = parsed_arguments->has_implicit_default_operand && !parsed_arguments->options.immediate_dirs;
-
-    if (has_failed_to_access_a_file_operand(parsed_arguments->file_operands, parsed_arguments->file_operands_stats, skip_implicit_operand))
-        return result_create_failed(parsed_arguments, NULL);
-
-    return result_create_successful(parsed_arguments);
-}
-
-static const char *retrieve_advanced_file_stats(char **file_operands, t_file_stats **file_operands_stats, const int retrieve_author)
-{
-    const char *failed_operand = NULL;
-
-    for (unsigned int i = 0; file_operands[i] != NULL; i++)
-    {
-        if (file_operands_stats[i] == NULL)
-            continue;
-
-        if (retrieve_author)
-            file_stats_get_author(file_operands_stats[i]);
-        file_stats_get_group(file_operands_stats[i]);
-        file_stats_get_target_pointed_by_link(file_operands_stats[i]);
-        file_stats_get_acl_type(file_operands_stats[i]);
-        if (failed_operand == NULL
-            && (file_stats_target_retrieval_failed(file_operands_stats[i])
-                || file_stats_acl_retrieval_failed(file_operands_stats[i])))
-            failed_operand = file_operands[i];
-    }
-    return failed_operand;
-}
-
-static const char *initialize_file_operands(t_parsed_arguments *parsed_arguments, const int num_of_file_operands, const char **arguments)
-{
-    const int immediate_dirs = parsed_arguments->options.immediate_dirs;
-
-    parsed_arguments->has_implicit_default_operand = num_of_file_operands == 0;
-    parsed_arguments->file_operands = file_operands_get(num_of_file_operands, arguments);
-    parsed_arguments->file_operands_stats_count = immediate_dirs ? ft_str_matrix_length(parsed_arguments->file_operands) : num_of_file_operands;
-    parsed_arguments->file_operands_stats = file_operands_get_stats(parsed_arguments->file_operands_stats_count,
-        parsed_arguments->file_operands, parsed_arguments->options.dereference_symlinks);
-
-    if (parsed_arguments->options.format == FORMAT_LONG)
-        return retrieve_advanced_file_stats(parsed_arguments->file_operands, parsed_arguments->file_operands_stats, parsed_arguments->options.print_owner);
-
-    return NULL;
-}
-
-static void sort_file_operand_group(char **operands, t_file_stats **operands_stats,
-    const t_parsed_arguments *parsed_arguments, const t_comparator_fn comparator)
-{
-    const int count = ft_str_matrix_length(operands);
-    if (count < 2)
-        return;
-
-    t_file_operand_sort_entry *entries = ft_safe_calloc(count, sizeof(t_file_operand_sort_entry));
-    void **entries_to_sort = ft_safe_calloc(count + 1, sizeof(void *));
-    for (int i = 0; i < count; i++)
-    {
-        entries[i].name = operands[i];
-        entries[i].stats = operands_stats == NULL ? NULL : operands_stats[i];
-        entries_to_sort[i] = &entries[i];
-    }
-
-    sort_pointer_array(parsed_arguments, entries_to_sort, comparator);
-
-    for (int i = 0; i < count; i++)
-    {
-        const t_file_operand_sort_entry *entry = entries_to_sort[i];
-        operands[i] = entry->name;
-        if (operands_stats != NULL)
-            operands_stats[i] = entry->stats;
-    }
-    free(entries_to_sort);
-    free(entries);
-}
-
-static void prepare_operand_groups(t_parsed_arguments *parsed_arguments)
-{
-    char **operands = parsed_arguments->file_operands;
-    t_file_stats **stats = parsed_arguments->file_operands_stats;
-    const int has_default_operand = parsed_arguments->has_implicit_default_operand;
-    const int immediate_dirs = parsed_arguments->options.immediate_dirs;
-    t_file_stats **file_stats;
-    t_file_stats **directory_stats = NULL;
-    t_file_stats ***directory_stats_out =
-        parsed_arguments->options.sort_type == SORT_TIME ? &directory_stats : NULL;
-    char **files = immediate_dirs
-        ? file_operands_get_accessible(operands, stats, &file_stats)
-        : file_operands_get_non_directory(operands, stats, has_default_operand, &file_stats);
-    char **directories = immediate_dirs
-        ? ft_safe_calloc(1, sizeof(char *))
-        : file_operands_get_directory(operands, stats, has_default_operand, directory_stats_out);
-
-    parsed_arguments->non_directory_file_operands = files;
-    parsed_arguments->non_directory_file_operands_stats = file_stats;
-    parsed_arguments->directory_file_operands = directories;
-
-    if (parsed_arguments->options.sort_type == SORT_NONE)
-        return;
-
-    t_comparator_fn comparator = compare_file_operand_entries_by_name;
-    if (parsed_arguments->options.sort_type == SORT_TIME)
-        comparator = parsed_arguments->options.time_type == TIME_ATIME
-            ? compare_file_operand_entries_by_access_time
-            : compare_file_operand_entries_by_modification_time;
-
-    sort_file_operand_group(files, file_stats, parsed_arguments, comparator);
-    sort_file_operand_group(directories, directory_stats, parsed_arguments, comparator);
-
-    free(directory_stats);
-}
-
-t_result *parse_arguments(const int num_of_arguments, const char **arguments)
+t_result *parse_arguments(const int num_of_arguments, const char *const *arguments)
 {
     if (num_of_arguments < 0 || arguments == NULL)
         return NULL;
 
-    const t_parsed_options option_result = options_parse(arguments);
-    if (option_result.invalid_option != '\0')
-    {
-        report_invalid_option(option_result.invalid_option);
-        return result_create_failed(NULL, NULL);
-    }
+    const t_options options = options_parse(arguments);
+    if (options.invalid_option != '\0')
+        return handle_invalid_option(options.invalid_option);
 
     t_parsed_arguments *parsed_arguments = ft_safe_calloc(1, sizeof(t_parsed_arguments));
+    const int num_of_file_operands = num_of_arguments - options.option_argument_count;
 
-    parsed_arguments->options = option_result.options;
-    parsed_arguments->stdout_is_terminal = parsed_arguments->options.format != FORMAT_LONG && terminal_stdout_is_terminal();
-    if (parsed_arguments->stdout_is_terminal)
-        parsed_arguments->options.format = FORMAT_COLUMNS;
-    const int num_of_file_operands = num_of_arguments - option_result.options_amount;
-    const char *failed_advanced_metadata_operand = initialize_file_operands(parsed_arguments, num_of_file_operands, arguments);
-    prepare_operand_groups(parsed_arguments);
+    parsed_arguments->options = options.listing;
+    parsed_arguments->operands = file_operands_parse(arguments, num_of_file_operands, parsed_arguments->options);
 
-    if (failed_advanced_metadata_operand != NULL)
-        return result_create_failed(parsed_arguments, failed_advanced_metadata_operand);
-    return create_parsing_arguments_result(parsed_arguments);
+    if (file_operands_failed(parsed_arguments->operands))
+        return result_create_failed(parsed_arguments, NULL);
+    return result_create_successful(parsed_arguments);
 }
 
-t_file_stats * const *parsed_arguments_get_file_operands_stats(const t_parsed_arguments *parsed_arguments, int *count)
+const t_file_operands *parsed_arguments_get_operands(const t_parsed_arguments *arguments)
 {
-    if (count != NULL)
-        *count = parsed_arguments == NULL ? 0 : parsed_arguments->file_operands_stats_count;
-    return parsed_arguments == NULL ? NULL : parsed_arguments->file_operands_stats;
-}
-
-const char * const *parsed_arguments_get_non_directory_file_operands(const t_parsed_arguments *parsed_arguments)
-{
-    if (parsed_arguments == NULL)
+    if (arguments == NULL)
         return NULL;
 
-    return (const char * const *) parsed_arguments->non_directory_file_operands;
+    return arguments->operands;
 }
 
-t_file_stats * const *parsed_arguments_get_non_directory_file_operands_stats(const t_parsed_arguments *parsed_arguments)
+t_metadata_level parsed_arguments_get_metadata_level(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
-        return NULL;
+    if (arguments == NULL)
+        return METADATA_BASIC;
 
-    return parsed_arguments->non_directory_file_operands_stats;
+    return options_get_metadata_level(&arguments->options);
 }
 
-const char * const *parsed_arguments_get_directory_file_operands(const t_parsed_arguments *parsed_arguments)
+t_format parsed_arguments_get_format(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
-        return NULL;
-
-    return (const char * const *) parsed_arguments->directory_file_operands;
-}
-
-t_format parsed_arguments_get_format(const t_parsed_arguments *parsed_arguments)
-{
-    if (parsed_arguments == NULL)
+    if (arguments == NULL)
         return FORMAT_SINGLE_COLUMN;
 
-    return parsed_arguments->options.format;
+    return arguments->options.format;
 }
 
-t_sort_type parsed_arguments_get_sort_type(const t_parsed_arguments *parsed_arguments)
+t_sort_policy parsed_arguments_get_sort_policy(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
-        return SORT_NAME;
+    if (arguments != NULL)
+        return arguments->options.sort;
 
-    return parsed_arguments->options.sort_type;
+    return (t_sort_policy){
+        .type = SORT_NAME,
+        .time_type = TIME_MTIME,
+        .reverse = 0
+    };
 }
 
-t_time_type parsed_arguments_get_time_type(const t_parsed_arguments *parsed_arguments)
+t_sort_type parsed_arguments_get_sort_type(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
-        return TIME_MTIME;
-
-    return parsed_arguments->options.time_type;
+    return parsed_arguments_get_sort_policy(arguments).type;
 }
 
-int parsed_arguments_should_print_owner(const t_parsed_arguments *parsed_arguments)
+t_time_type parsed_arguments_get_time_type(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
+    return parsed_arguments_get_sort_policy(arguments).time_type;
+}
+
+int parsed_arguments_should_print_owner(const t_parsed_arguments *arguments)
+{
+    if (arguments == NULL)
         return 1;
 
-    return parsed_arguments->options.print_owner;
+    return arguments->options.print_owner;
 }
 
-int parsed_arguments_should_reverse_sort(const t_parsed_arguments *parsed_arguments)
+int parsed_arguments_should_reverse_sort(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
-        return 0;
-
-    return parsed_arguments->options.sort_reverse;
+    return parsed_arguments_get_sort_policy(arguments).reverse;
 }
 
-int parsed_arguments_should_filter_hidden_files(const t_parsed_arguments *parsed_arguments)
+int parsed_arguments_should_filter_hidden_files(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
+    if (arguments == NULL)
         return 1;
 
-    return parsed_arguments->options.filter_hidden_files;
+    return arguments->options.filter_hidden_files;
 }
 
-int parsed_arguments_should_recurse(const t_parsed_arguments *parsed_arguments)
+int parsed_arguments_should_recurse(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
+    if (arguments == NULL)
         return 0;
 
-    return parsed_arguments->options.recursion;
+    return arguments->options.recursion;
 }
 
-int parsed_arguments_should_color_files(const t_parsed_arguments *parsed_arguments)
+int parsed_arguments_should_color_files(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
+    if (arguments == NULL)
         return 0;
 
-    return parsed_arguments->options.color_files;
+    return arguments->options.color_files;
 }
 
-int parsed_arguments_is_stdout_a_tty(const t_parsed_arguments *parsed_arguments)
+int parsed_arguments_is_stdout_a_tty(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
+    if (arguments == NULL)
         return 0;
 
-    return parsed_arguments->stdout_is_terminal;
+    return arguments->options.stdout_is_terminal;
 }
 
-int parsed_arguments_is_file_operand(const t_parsed_arguments *parsed_arguments, const char *file)
+int parsed_arguments_is_file_operand(const t_parsed_arguments *arguments, const char *file)
 {
-    if (parsed_arguments == NULL || !ft_is_valid_path(file))
-        return 0;
-
-    for (unsigned int i = 0; parsed_arguments->file_operands[i] != NULL; i++)
-    {
-        if (ft_are_string_equals(parsed_arguments->file_operands[i], file))
-        {
-            return 1;
-        }
-    }
-
-    return 0;
+    return file_operands_contains(parsed_arguments_get_operands(arguments), file);
 }
 
-int parsed_arguments_has_multiple_file_operands(const t_parsed_arguments *parsed_arguments)
+int parsed_arguments_has_multiple_file_operands(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
-        return 0;
-
-    return parsed_arguments->file_operands[1] != NULL;
+    return file_operands_get_count(parsed_arguments_get_operands(arguments), OPERANDS_ORIGINAL) > 1;
 }
 
-int parsed_arguments_has_directory_file_operands(const t_parsed_arguments *parsed_arguments)
+int parsed_arguments_has_directory_file_operands(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
-        return 0;
-
-    return parsed_arguments->directory_file_operands[0] != NULL;
+    return file_operands_get_count(parsed_arguments_get_operands(arguments), OPERANDS_DIRECTORIES) > 0;
 }
 
-int parsed_arguments_has_mixed_types_file_operands(const t_parsed_arguments *parsed_arguments)
+int parsed_arguments_has_mixed_types_file_operands(const t_parsed_arguments *arguments)
 {
-    if (parsed_arguments == NULL)
-        return 0;
-
-    return parsed_arguments->non_directory_file_operands[0] != NULL && parsed_arguments->directory_file_operands[0] != NULL;
+    return parsed_arguments_has_directory_file_operands(arguments)
+            && file_operands_get_count(parsed_arguments_get_operands(arguments), OPERANDS_FILES) > 0;
 }
 
-void parsed_arguments_destroy(t_parsed_arguments **parsed_arguments)
+void parsed_arguments_destroy(t_parsed_arguments **arguments)
 {
-    if (parsed_arguments == NULL || *parsed_arguments == NULL)
+    if (arguments == NULL || *arguments == NULL)
         return ;
 
-    for (unsigned int i = 0; (*parsed_arguments)->file_operands[i] != NULL; i++)
-        file_stats_destroy(&(*parsed_arguments)->file_operands_stats[i]);
-    free((*parsed_arguments)->file_operands_stats);
-    ft_free_str_matrix((*parsed_arguments)->file_operands);
-    ft_free_str_matrix((*parsed_arguments)->non_directory_file_operands);
-    free((*parsed_arguments)->non_directory_file_operands_stats);
-    ft_free_str_matrix((*parsed_arguments)->directory_file_operands);
-    free(*parsed_arguments);
+    file_operands_destroy(&(*arguments)->operands);
+    free(*arguments);
 
-    *parsed_arguments = NULL;
+    *arguments = NULL;
 }

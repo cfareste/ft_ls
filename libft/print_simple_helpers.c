@@ -10,46 +10,31 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "libft.h"
 #include <stdlib.h>
+#include "libft.h"
 
-static int	calculate_num_of_digits(unsigned long num)
+char	*ft_write_digits(char *end, unsigned long number)
 {
-	int	digits;
-
-	digits = 0;
-	while (num / 10 != 0)
+	*end = '\0';
+	while (number >= 10)
 	{
-		digits++;
-		num /= 10;
+		end--;
+		*end = '0' + number % 10;
+		number /= 10;
 	}
-	return (digits + 1);
+	end--;
+	*end = '0' + number;
+	return (end);
 }
 
-static void	putnbr(char *num, unsigned long n, int index)
+char	*ft_uitoa(unsigned long number)
 {
-	if (n / 10 == 0)
-		num[index] = n + '0';
-	else
-	{
-		putnbr(num, n / 10, index - 1);
-		num[index] = (n % 10) + '0';
-	}
-}
+	const size_t	length = ft_count_digits(number);
+	char			*digits;
 
-char	*ft_uitoa(unsigned long n)
-{
-	char	*num;
-	int		num_of_digits;
-
-	num_of_digits = calculate_num_of_digits(n);
-	num = malloc(num_of_digits + 1 * sizeof(char));
-	if (!num)
-		return (0);
-	num[num_of_digits] = '\0';
-	if (n == 0)
-		num[0] = '0';
-	else
-		putnbr(num, n, num_of_digits - 1);
-	return (num);
+	digits = malloc(length + 1);
+	if (!digits)
+		return (NULL);
+	ft_write_digits(digits + length, number);
+	return (digits);
 }
