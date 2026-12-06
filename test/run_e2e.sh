@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TESTS_DIR="${SCRIPT_DIR}/e2e"
 TESTS_FILE="${TESTS_DIR}/tests.txt"
 DELIMITER="::"
-FT_CMD="${SCRIPT_DIR}/../ft_ls"
+FT_CMD="${FT_LS_BIN:-${SCRIPT_DIR}/../ft_ls}"
 MODEL_LS_BIN="$(uname -s | grep -q 'Darwin' && printf '%s' 'gls' || printf '%s' 'ls')"
 COLOR_PALETTE='fi=00:di=01;34:ln=01;36:or=40;31;01:mi=40;31;01:pi=40;33:so=01;35:bd=40;33;01:cd=40;33;01:su=37;41:sg=30;43:tw=30;42:ow=34;42:st=37;44:ex=01;32:ca=0:mh=0'
 COLOR_PALETTE+=':*.7z=01;31:*.gz=01;31:*.rar=01;31:*.tar=01;31:*.zip=01;31'
@@ -342,12 +342,16 @@ run_single_test() {
     local ft_args="$1"
     local model_args="$2"
     local model_cmd="${MODEL_LS_BIN} ${model_args}"
-    local ft_cmd="${FT_CMD}"
+    local ft_cmd
     local ft_output="$(mktemp)"
     local model_output="$(mktemp)"
     local ft_status=0
     local model_status=0
 
+    printf -v ft_cmd '%q' "${FT_CMD}"
+    if [[ -n "${TEST_RUNNER:-}" ]]; then
+        ft_cmd="${TEST_RUNNER} ${ft_cmd}"
+    fi
     if [[ -n "${ft_args}" ]]; then
         ft_cmd="${ft_cmd} ${ft_args}"
     fi

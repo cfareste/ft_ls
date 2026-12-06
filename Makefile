@@ -23,7 +23,7 @@ TEST_DIR = test/
 
 #----COMPILER----#
 CC = cc
-CCFLAGS += -g -Wall -Werror -Wextra -Wpedantic -fsanitize=address
+CCFLAGS += -Wall -Werror -Wextra -Wpedantic -O2
 INCLUDES = -I$(INC)
 
 
@@ -68,6 +68,7 @@ SRCS = ft_ls.c \
 		directory.c \
 		date.c \
 		identity.c \
+		file_acl.c \
 		file_metadata.c \
 		file_stats.c \
 		file_entry.c \
@@ -96,13 +97,13 @@ all:
 
 $(NAME): $(LIBFT_LIB) $(OBJS)
 	@printf "$(BLUE)Linking objects and creating program...$(RESET)\n"
-	$(CC) $(CCFLAGS) $(OBJS) $(LIBFT_LIB) -o $(NAME)
+	$(CC) $(CCFLAGS) $(TEST_FLAGS) $(OBJS) $(LIBFT_LIB) -o $(NAME)
 	@echo "$(GREEN)[✓] $(PINK)$(NAME)$(GREEN) created$(RESET)"
 
 $(BIN_DIR)%.o: %.c Makefile
 	@printf "$(CYAN)Compiling: $(PINK)$(notdir $<)...$(RESET)\n"
 	@mkdir -p $(BIN_DIR)
-	@$(CC) $(CCFLAGS) $(INCLUDES) -MMD -c $< -o $@
+	@$(CC) $(CCFLAGS) $(TEST_FLAGS) $(INCLUDES) -MMD -c $< -o $@
 
 clean: libft_clean test_clean
 	@rm -rf $(BIN_DIR)
@@ -123,13 +124,13 @@ bonusre: fclean bonus
 
 bre: bonusre
 
-test: make_libft
+test:
 	@$(MAKE) --no-print-directory -C $(TEST_DIR) run
 
-test_cover: make_libft
+test_cover:
 	@$(MAKE) --no-print-directory -C $(TEST_DIR) cover REPORT_OUTPUT_MODE="$(REPORT_OUTPUT_MODE)"
 
-test_e2e: bonus
+test_e2e:
 	@$(MAKE) --no-print-directory -C $(TEST_DIR) e2e
 
 test_clean:

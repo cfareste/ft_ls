@@ -1,6 +1,4 @@
 TODO:
-- Revisar subject
-- Comprobar que todo el comportamiento necesario está implementado
 
 
 TODO Para mejorar siguientes proyectos:

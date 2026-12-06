@@ -3,7 +3,6 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/stat.h>
-#include <sys/xattr.h>
 #include <sys/sysmacros.h>
 #include "libft.h"
 #include "identity.h"
@@ -12,9 +11,6 @@
 
 #define STATS_RETRIEVAL_ERROR (-1)
 #define STATS_RETRIEVAL_SUCCESS 0
-#define ACCESS_ACL_NAME "system.posix_acl_access"
-#define DEFAULT_ACL_NAME "system.posix_acl_default"
-#define SELINUX_NAME "security.selinux"
 #define DEFAULT_TARGET_BUFFER_SIZE 128
 #define TARGET_BUFFER_GROWTH 2
 #define MAX_SAFE_TARGET_BUFFER_SIZE ((SIZE_MAX - 1) / TARGET_BUFFER_GROWTH)
@@ -23,43 +19,6 @@ struct s_file_stats
 {
     t_file_metadata metadata;
     int target_error;
-};
-
-typedef enum e_acl_xattr_status
-{
-    ACL_XATTR_PRESENT,
-    ACL_XATTR_ABSENT,
-    ACL_XATTR_UNKNOWN_CONTINUE,
-    ACL_XATTR_UNKNOWN_STOP
-} t_acl_xattr_status;
-
-enum e_acl_attribute_index
-{
-    ACCESS_ACL,
-    DEFAULT_ACL,
-    SELINUX,
-    ACL_ATTRIBUTE_COUNT
-};
-
-typedef struct s_acl_attribute
-{
-    const char *name;
-    t_file_acl_type present;
-} t_acl_attribute;
-
-static const t_acl_attribute attributes[ACL_ATTRIBUTE_COUNT] = {
-    [ACCESS_ACL] = {
-        .name = ACCESS_ACL_NAME,
-        .present = FILE_ACL_REAL
-    },
-    [DEFAULT_ACL] = {
-        .name = DEFAULT_ACL_NAME,
-        .present = FILE_ACL_REAL
-    },
-    [SELINUX] = {
-        .name = SELINUX_NAME,
-        .present = FILE_ACL_SELINUX_ONLY
-    }
 };
 
 static int should_retrieve_file_stats_without_following_symlinks(const int retrieve_error, const struct stat *stats)
@@ -124,49 +83,6 @@ static t_permissions get_file_permissions(const mode_t mode)
         | ((mode & S_ISUID) != 0) * PERM_SETUID
         | ((mode & S_ISGID) != 0) * PERM_SETGID
         | ((mode & S_ISVTX) != 0) * PERM_STICKY;
-}
-
-static int is_acl_xattr_unsupported(const int error)
-{
-    return error == ENOTSUP || error == EOPNOTSUPP;
-}
-
-static int is_acl_absent(const int error)
-{
-    return error == ENODATA || is_acl_xattr_unsupported(error);
-}
-
-static t_acl_xattr_status get_acl_xattr_status(const char *path, const char *xattr_name)
-{
-    if (lgetxattr(path, xattr_name, NULL, 0) >= 0)
-        return ACL_XATTR_PRESENT;
-    if (is_acl_absent(errno))
-        return ACL_XATTR_ABSENT;
-    if (errno == EACCES || errno == EPERM || errno == ENOENT)
-        return ACL_XATTR_UNKNOWN_CONTINUE;
-    return ACL_XATTR_UNKNOWN_STOP;
-}
-
-static t_file_acl_type get_file_acl_type(const char *path, const t_file_type type)
-{
-    const size_t first = type == FILE_TYPE_SYMLINK ? SELINUX : ACCESS_ACL;
-    t_file_acl_type fallback = FILE_ACL_NONE;
-
-    for (size_t i = first; i < ACL_ATTRIBUTE_COUNT; i++)
-    {
-        if (i == DEFAULT_ACL && type != FILE_TYPE_DIRECTORY)
-            continue;
-
-        const t_acl_xattr_status status = get_acl_xattr_status(path, attributes[i].name);
-        if (status == ACL_XATTR_PRESENT)
-            return attributes[i].present;
-        if (status == ACL_XATTR_UNKNOWN_STOP)
-            return FILE_ACL_UNKNOWN;
-        if (status == ACL_XATTR_UNKNOWN_CONTINUE)
-            fallback = FILE_ACL_UNKNOWN;
-    }
-
-    return fallback;
 }
 
 static t_file_metadata create_file_metadata(const struct stat *stats)
@@ -236,7 +152,7 @@ static void retrieve_optional_metadata(t_file_stats *stats, const char *path, co
     stats->metadata.group = identity_get_group(raw->st_gid);
     if (stats->metadata.type == FILE_TYPE_SYMLINK)
         stats->target_error = retrieve_target_pointed_by_link(stats, path);
-    stats->metadata.acl_type = get_file_acl_type(path, stats->metadata.type);
+    stats->metadata.acl_type = file_acl_retrieve(path, raw);
 }
 
 t_file_stats *file_stats_retrieve(const char *path, const t_symlink_policy links, const t_metadata_level level)

@@ -6916,6 +6916,32 @@ static void should_apply_R_l_C_g_r_u_U_a_d_color(void)
     CU_ASSERT_EQUAL(result, FT_LS_APPLICATION_SUCCESS);
 }
 
+static void should_render_cached_acl_results_as_absent_in_operands_and_directory_contents(void)
+{
+    const t_vfs_mock_entry vfs[] = {
+        MOCK_LGETXATTR_ERROR(ENOTSUP, "unsupported"),
+        MOCK_FILE_REAL_ACL("cached"),
+        MOCK_DIR("dir", "cached", "acl"),
+        MOCK_FILE_REAL_ACL("dir/cached"),
+        MOCK_FILE_WITH_STATS("dir/acl", .stats.st_dev = 1, .xattrs = MOCK_REAL_ACL_XATTRS),
+        MOCK_NULL_TERMINATOR()
+    };
+    const char *args[] = { "-gU", "unsupported", "cached", "dir", NULL };
+    vfs_mock_setup(vfs);
+
+    get_parsed_arguments_result(4, args);
+
+    CU_ASSERT_EQUAL(application_run(parsed_arguments_result), FT_LS_APPLICATION_SUCCESS);
+    CU_ASSERT(verify_that_the_output_printed_is(
+        "-rw-r--r-- 1 root 1024 Jan  1  1970 unsupported\n"
+        "-rw-r--r-- 1 root 1024 Jan  1  1970 cached\n"
+        "\ndir:\n"
+        "total 0\n"
+        "-rw-r--r--  1 root 1024 Jan  1  1970 cached\n"
+        "-rw-r--r--+ 1 root 1024 Jan  1  1970 acl\n"));
+    CU_ASSERT(verify_that_no_error_was_printed());
+}
+
 static void should_retrieve_only_metadata_needed_for_long_rows(void)
 {
     const t_vfs_mock_entry tree[] = {
@@ -7041,6 +7067,7 @@ void register_application_suite(void)
         CU_add_test(suite, "color nested links using their directory even with a matching operand name", should_color_nested_links_using_their_directory_even_with_a_matching_operand_name);
         CU_add_test(suite, "return a major error if the listing cannot be written", should_return_a_major_error_if_the_listing_cannot_be_written);
         CU_add_test(suite, "lazy metadata on first long listing", should_retrieve_only_metadata_needed_for_long_rows);
+        CU_add_test(suite, "render cached ACL results as absent in operands and directory contents", should_render_cached_acl_results_as_absent_in_operands_and_directory_contents);
         CU_add_test(suite, "calls required by each listing", should_limit_system_calls_to_the_requested_operation);
         CU_add_test(suite, "operand identities survive application_run", should_keep_operand_identities_alive_after_application_run);
         CU_add_test(suite, "should_apply_R_l_a_t_r_color", should_apply_R_l_a_t_r_color);

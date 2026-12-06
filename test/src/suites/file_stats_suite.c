@@ -42,11 +42,11 @@ static void should_detect_the_acl_type_for_each_file(void)
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
-    t_file_stats *no_acl = file_stats_retrieve("no_acl", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
-    t_file_stats *unknown_acl = file_stats_retrieve("unknown_acl", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
-    t_file_stats *selinux_only = file_stats_retrieve("selinux_only", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
-    t_file_stats *real_acl = file_stats_retrieve("real_acl", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
-    t_file_stats *access_denied_with_selinux = file_stats_retrieve("access_denied_with_selinux", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *no_acl = file_stats_retrieve("no_acl", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *unknown_acl = file_stats_retrieve("unknown_acl", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *selinux_only = file_stats_retrieve("selinux_only", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *real_acl = file_stats_retrieve("real_acl", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *access_denied_with_selinux = file_stats_retrieve("access_denied_with_selinux", KEEP_SYMLINK, METADATA_WITH_OWNER);
 
     CU_ASSERT_EQUAL(file_stats_get_acl_type(no_acl), FILE_ACL_NONE);
     CU_ASSERT_EQUAL(file_stats_get_acl_type(unknown_acl), FILE_ACL_UNKNOWN);
@@ -71,9 +71,9 @@ static void should_detect_default_posix_acl_and_probe_selinux_when_xattrs_are_un
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
-    t_file_stats *default_acl = file_stats_retrieve("default_acl", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
-    t_file_stats *default_acl_on_file = file_stats_retrieve("default_acl_on_file", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
-    t_file_stats *unsupported_posix_with_selinux = file_stats_retrieve("unsupported_posix_with_selinux", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *default_acl = file_stats_retrieve("default_acl", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *default_acl_on_file = file_stats_retrieve("default_acl_on_file", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *unsupported_posix_with_selinux = file_stats_retrieve("unsupported_posix_with_selinux", KEEP_SYMLINK, METADATA_WITH_OWNER);
 
     CU_ASSERT_FALSE(file_stats_target_retrieval_failed(default_acl));
     CU_ASSERT_EQUAL(file_stats_get_acl_type(default_acl), FILE_ACL_REAL);
@@ -111,16 +111,17 @@ static void should_classify_acl_retrieval_errors(void)
     const t_vfs_mock_entry vfs[] = {
         MOCK_LGETXATTR_ERROR(EPERM, "permission_denied"),
         MOCK_LGETXATTR_ERROR(ENOENT, "missing_xattr_target"),
-        MOCK_LGETXATTR_ERROR(EOPNOTSUPP, "unsupported"),
+        MOCK_ENTRY_WITH_STATS("unsupported", DEFAULT_FILE_MODE, NULL, NULL,
+            ((t_vfs_mock_errors){ .lgetxattr_errno = EOPNOTSUPP }), .stats.st_dev = 1),
         MOCK_LGETXATTR_ERROR(EIO, "unexpected"),
         MOCK_NULL_TERMINATOR()
     };
     vfs_mock_setup(vfs);
 
-    t_file_stats *permission_denied = file_stats_retrieve("permission_denied", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
-    t_file_stats *missing_xattr_target = file_stats_retrieve("missing_xattr_target", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
-    t_file_stats *unsupported = file_stats_retrieve("unsupported", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
-    t_file_stats *unexpected = file_stats_retrieve("unexpected", FOLLOW_DIRECTORY_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *permission_denied = file_stats_retrieve("permission_denied", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *missing_xattr_target = file_stats_retrieve("missing_xattr_target", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *unsupported = file_stats_retrieve("unsupported", KEEP_SYMLINK, METADATA_WITH_OWNER);
+    t_file_stats *unexpected = file_stats_retrieve("unexpected", KEEP_SYMLINK, METADATA_WITH_OWNER);
 
     CU_ASSERT_FALSE(file_stats_target_retrieval_failed(permission_denied));
     CU_ASSERT_EQUAL(file_stats_get_acl_type(permission_denied), FILE_ACL_UNKNOWN);
@@ -136,6 +137,169 @@ static void should_classify_acl_retrieval_errors(void)
     file_stats_destroy(&missing_xattr_target);
     file_stats_destroy(&unsupported);
     file_stats_destroy(&unexpected);
+}
+
+static void assert_acl_type(const char *path, const t_file_acl_type expected)
+{
+    t_file_stats *stats = file_stats_retrieve(path, KEEP_SYMLINK, METADATA_WITHOUT_OWNER);
+    CU_ASSERT_PTR_NOT_NULL(stats);
+    CU_ASSERT_EQUAL(file_stats_get_acl_type(stats), expected);
+    file_stats_destroy(&stats);
+}
+
+static void should_skip_acl_queries_on_the_same_device_after_all_file_attributes_are_unsupported(void)
+{
+    const t_vfs_mock_xattr attributes[] = {
+        { .name = "system.posix_acl_access", .error = ENOTSUP },
+        { .name = "system.posix_acl_default", .size = 1 },
+        { .name = "security.selinux", .error = EOPNOTSUPP },
+        { .name = NULL }
+    };
+    const t_vfs_mock_entry vfs[] = {
+        MOCK_FILE_WITH_STATS("first", .xattrs = attributes),
+        MOCK_FILE_REAL_ACL("same_device"),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(vfs);
+
+    trace_start();
+    assert_acl_type("first", FILE_ACL_NONE);
+    assert_acl_type("same_device", FILE_ACL_NONE);
+    CU_ASSERT_STRING_EQUAL(trace_finish(),
+        "lstat first\nlgetxattr first\nattribute system.posix_acl_access\n"
+        "lgetxattr first\nattribute security.selinux\nlstat same_device\n");
+}
+
+static void should_only_skip_acl_queries_on_the_last_unsupported_device(void)
+{
+    const t_vfs_mock_entry vfs[] = {
+        MOCK_ENTRY_WITH_STATS("first_dir", DEFAULT_DIR_MODE, NULL, NULL,
+            ((t_vfs_mock_errors){ .lgetxattr_errno = ENOTSUP }), .stats.st_dev = 11),
+        MOCK_FILE_WITH_STATS("acl_on_first", .stats.st_dev = 11, .xattrs = MOCK_REAL_ACL_XATTRS),
+        MOCK_FILE_WITH_STATS("acl_on_second", .stats.st_dev = 12, .xattrs = MOCK_REAL_ACL_XATTRS),
+        MOCK_ENTRY_WITH_STATS("second_file", DEFAULT_FILE_MODE, NULL, NULL,
+            ((t_vfs_mock_errors){ .lgetxattr_errno = EOPNOTSUPP }), .stats.st_dev = 12),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(vfs);
+
+    trace_start();
+    assert_acl_type("first_dir", FILE_ACL_NONE);
+    assert_acl_type("acl_on_first", FILE_ACL_NONE);
+    CU_ASSERT_STRING_EQUAL(trace_finish(),
+        "lstat first_dir\nlgetxattr first_dir\nattribute system.posix_acl_access\n"
+        "lgetxattr first_dir\nattribute system.posix_acl_default\n"
+        "lgetxattr first_dir\nattribute security.selinux\nlstat acl_on_first\n");
+
+    assert_acl_type("acl_on_second", FILE_ACL_REAL);
+    assert_acl_type("acl_on_first", FILE_ACL_NONE);
+    assert_acl_type("second_file", FILE_ACL_NONE);
+    assert_acl_type("acl_on_first", FILE_ACL_REAL);
+    assert_acl_type("acl_on_second", FILE_ACL_NONE);
+}
+
+static void should_keep_querying_acls_after_an_attribute_is_present_or_fails_for_another_reason(void)
+{
+    const struct {
+        mode_t mode;
+        int access_error;
+        int default_error;
+        int selinux_error;
+        t_file_acl_type result;
+    } cases[] = {
+        { DEFAULT_FILE_MODE, ENOTSUP, ENOTSUP, ENODATA, FILE_ACL_NONE },
+        { DEFAULT_FILE_MODE, ENODATA, ENOTSUP, ENOTSUP, FILE_ACL_NONE },
+        { DEFAULT_FILE_MODE, EACCES, ENOTSUP, ENOTSUP, FILE_ACL_UNKNOWN },
+        { DEFAULT_FILE_MODE, ENOTSUP, ENOTSUP, EACCES, FILE_ACL_UNKNOWN },
+        { DEFAULT_FILE_MODE, EIO, ENOTSUP, ENOTSUP, FILE_ACL_UNKNOWN },
+        { DEFAULT_FILE_MODE, ENOTSUP, ENOTSUP, 0, FILE_ACL_SELINUX_ONLY },
+        { DEFAULT_FILE_MODE, 0, ENOTSUP, ENOTSUP, FILE_ACL_REAL },
+        { DEFAULT_DIR_MODE, ENOTSUP, ENODATA, ENOTSUP, FILE_ACL_NONE },
+        { DEFAULT_DIR_MODE, ENOTSUP, EACCES, ENOTSUP, FILE_ACL_UNKNOWN },
+        { DEFAULT_DIR_MODE, ENOTSUP, 0, ENOTSUP, FILE_ACL_REAL }
+    };
+
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+    {
+        const t_vfs_mock_xattr attributes[] = {
+            { .name = "system.posix_acl_access", .size = 1, .error = cases[i].access_error },
+            { .name = "system.posix_acl_default", .size = 1, .error = cases[i].default_error },
+            { .name = "security.selinux", .size = 1, .error = cases[i].selinux_error },
+            { .name = NULL }
+        };
+        const t_vfs_mock_entry vfs[] = {
+            MOCK_ENTRY_WITH_STATS("first", cases[i].mode, NULL, NULL, NO_ERRORS,
+                .stats.st_dev = i, .xattrs = attributes),
+            MOCK_FILE_WITH_STATS("same_device", .stats.st_dev = i, .xattrs = MOCK_REAL_ACL_XATTRS),
+            MOCK_NULL_TERMINATOR()
+        };
+        vfs_mock_setup(vfs);
+
+        assert_acl_type("first", cases[i].result);
+        assert_acl_type("same_device", FILE_ACL_REAL);
+    }
+}
+
+static void should_skip_cached_acl_queries_for_symlinks_without_recording_their_failures(void)
+{
+    const t_vfs_mock_entry vfs[] = {
+        MOCK_ENTRY_WITH_STATS("unsupported_link", DEFAULT_SYMLINK_MODE, NULL, "target",
+            ((t_vfs_mock_errors){ .lgetxattr_errno = ENOTSUP }), .stats.st_dev = 11),
+        MOCK_ENTRY_WITH_STATS("unsupported_file", DEFAULT_FILE_MODE, NULL, NULL,
+            ((t_vfs_mock_errors){ .lgetxattr_errno = ENOTSUP }), .stats.st_dev = 11),
+        MOCK_SYMLINK_WITH_STATS("same_device_link", "target", .stats.st_dev = 11,
+            .xattrs = MOCK_SYMLINK_SELINUX_XATTRS),
+        MOCK_FILE_WITH_STATS("same_device_file", .stats.st_dev = 11, .xattrs = MOCK_REAL_ACL_XATTRS),
+        MOCK_FILE("target"),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(vfs);
+
+    assert_acl_type("unsupported_link", FILE_ACL_NONE);
+    assert_acl_type("same_device_file", FILE_ACL_REAL);
+    assert_acl_type("unsupported_file", FILE_ACL_NONE);
+
+    trace_start();
+    assert_acl_type("same_device_link", FILE_ACL_NONE);
+    CU_ASSERT_STRING_EQUAL(trace_finish(), "lstat same_device_link\nreadlink same_device_link\n");
+}
+
+static void should_query_a_symlink_on_a_different_device_from_its_cached_target(void)
+{
+    const t_vfs_mock_entry vfs[] = {
+        MOCK_ENTRY_WITH_STATS("unsupported_dir", DEFAULT_DIR_MODE, NULL, NULL,
+            ((t_vfs_mock_errors){ .lgetxattr_errno = ENOTSUP }), .stats.st_dev = 11),
+        MOCK_SYMLINK_WITH_STATS("link", "unsupported_dir", .stats.st_dev = 12,
+            .xattrs = MOCK_SYMLINK_SELINUX_XATTRS),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(vfs);
+
+    assert_acl_type("unsupported_dir", FILE_ACL_NONE);
+    assert_acl_type("link", FILE_ACL_SELINUX_ONLY);
+}
+
+static void should_only_query_acls_after_successfully_retrieving_stats_for_a_long_listing(void)
+{
+    const t_vfs_mock_entry vfs[] = {
+        MOCK_ENTRY("basic", DEFAULT_DIR_MODE, NULL, NULL,
+            ((t_vfs_mock_errors){ .lgetxattr_errno = ENOTSUP })),
+        MOCK_ENTRY("failed", DEFAULT_FILE_MODE, NULL, NULL,
+            ((t_vfs_mock_errors){ .lstat_errno = EACCES, .lgetxattr_errno = ENOTSUP })),
+        MOCK_FILE_REAL_ACL("same_device"),
+        MOCK_NULL_TERMINATOR()
+    };
+    vfs_mock_setup(vfs);
+
+    trace_start();
+    t_file_stats *basic = file_stats_retrieve("basic", FOLLOW_DIRECTORY_SYMLINK, METADATA_BASIC);
+    CU_ASSERT_PTR_NOT_NULL(basic);
+    CU_ASSERT_EQUAL(file_stats_get_acl_type(basic), FILE_ACL_NONE);
+    CU_ASSERT_PTR_NULL(file_stats_retrieve("failed", KEEP_SYMLINK, METADATA_WITHOUT_OWNER));
+    CU_ASSERT_STRING_EQUAL(trace_finish(), "stat basic\nlstat failed\n");
+    file_stats_destroy(&basic);
+
+    assert_acl_type("same_device", FILE_ACL_REAL);
 }
 
 static void should_return_NULL_when_creating_file_stats_with_a_NULL_path(void)
@@ -1003,6 +1167,12 @@ void register_file_stats_suite(void)
         CU_add_test(suite, "should_detect_default_posix_acl_and_probe_selinux_when_xattrs_are_unsupported", should_detect_default_posix_acl_and_probe_selinux_when_xattrs_are_unsupported);
         CU_add_test(suite, "should_only_check_selinux_attributes_for_symlinks", should_only_check_selinux_attributes_for_symlinks);
         CU_add_test(suite, "should_classify_acl_retrieval_errors", should_classify_acl_retrieval_errors);
+        CU_add_test(suite, "skip ACL queries when all applicable file attributes are unsupported", should_skip_acl_queries_on_the_same_device_after_all_file_attributes_are_unsupported);
+        CU_add_test(suite, "skip ACL queries only on the last unsupported device", should_only_skip_acl_queries_on_the_last_unsupported_device);
+        CU_add_test(suite, "keep querying when ACL attributes are present or fail for other reasons", should_keep_querying_acls_after_an_attribute_is_present_or_fails_for_another_reason);
+        CU_add_test(suite, "skip cached ACL queries for symlinks without recording their failures", should_skip_cached_acl_queries_for_symlinks_without_recording_their_failures);
+        CU_add_test(suite, "query a symlink on a different device from its cached target", should_query_a_symlink_on_a_different_device_from_its_cached_target);
+        CU_add_test(suite, "query ACLs only after successfully retrieving stats for a long listing", should_only_query_acls_after_successfully_retrieving_stats_for_a_long_listing);
         CU_add_test(suite, "should_return_NULL_when_creating_file_stats_with_an_empty_path", should_return_NULL_when_creating_file_stats_with_an_empty_path);
         CU_add_test(suite, "should_return_NULL_when_creating_file_stats_with_a_NULL_path", should_return_NULL_when_creating_file_stats_with_a_NULL_path);
         CU_add_test(suite, "should_destroy_file_stats_correctly", should_destroy_file_stats_correctly);

@@ -1,6 +1,7 @@
 #include <time.h>
 #include <errno.h>
 #include <stddef.h>
+#include "file_acl.h"
 #include "libft.h"
 #include "mocks.h"
 
@@ -127,6 +128,7 @@ void vfs_mock_reset(void)
 {
     errno = 0;
     vfs_mock_entries = NULL;
+    file_acl_clear();
     isatty_mock_reset();
     ioctl_mock_reset();
 }
