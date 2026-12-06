@@ -2,6 +2,7 @@
 
 #include "date.h"
 #include "device.h"
+#include "file_acl.h"
 
 typedef enum e_file_type
 {
@@ -15,14 +16,6 @@ typedef enum e_file_type
     FILE_TYPE_SYMLINK,
     FILE_TYPE_SOCKET
 } t_file_type;
-
-typedef enum e_file_acl_type
-{
-    FILE_ACL_NONE,
-    FILE_ACL_UNKNOWN,
-    FILE_ACL_SELINUX_ONLY,
-    FILE_ACL_REAL
-} t_file_acl_type;
 
 typedef enum e_permissions
 {

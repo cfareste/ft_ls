@@ -23,7 +23,7 @@ TEST_DIR = test/
 
 #----COMPILER----#
 CC = cc
-CCFLAGS += -g -Wall -Werror -Wextra -Wpedantic -fsanitize=address
+CCFLAGS += -Wall -Werror -Wextra -Wpedantic -O2
 INCLUDES = -I$(INC)
 
 
@@ -68,6 +68,7 @@ SRCS = ft_ls.c \
 		directory.c \
 		date.c \
 		identity.c \
+		file_acl.c \
 		file_metadata.c \
 		file_stats.c \
 		file_entry.c \

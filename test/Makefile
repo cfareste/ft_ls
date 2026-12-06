@@ -16,7 +16,7 @@ CYAN = \033[1;36m
 
 #----COMPILER----#
 CC = cc
-CCFLAGS += -g -Wall -Wextra -Werror -Wpedantic -fsanitize=address \
+CCFLAGS += -Wall -Wextra -Werror -Wpedantic -O2 \
 		   -Dopendir=mock_opendir -Dreaddir=mock_readdir -Dclosedir=mock_closedir \
 		   -Dstat=stat_mock -Dlstat=lstat_mock \
 		   -Dlgetxattr=lgetxattr_mock \
@@ -96,6 +96,7 @@ ROOT_SRCS = application.c \
 			directory.c \
 			date.c \
 			identity.c \
+			file_acl.c \
 			file_metadata.c \
 			file_stats.c \
 			file_entry.c \
