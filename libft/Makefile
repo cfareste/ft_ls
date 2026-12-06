@@ -118,7 +118,7 @@ $(BINDIR)/%.o: %.c Makefile
 	@mkdir -p $(BINDIR)
 	@printf "$(CYAN)\r\033[2KCompiling: $(PINK)$(notdir $<)...$(DEF_COLOR)"
 
-	@$(CC) $(CFLAGS) -MMD -c $< -o $@
+	@$(CC) $(CFLAGS) $(TEST_FLAGS) -MMD -c $< -o $@
 
 clean:
 	@rm -rf $(BINDIR)

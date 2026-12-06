@@ -33,7 +33,12 @@ MOCK_CPPFLAGS = -U_FORTIFY_SOURCE
 
 
 #----DIRS----#
-BIN_DIR = bin/
+BUILD_DIR = bin/
+BIN_DIR = $(BUILD_DIR)$(TEST_MODE)/
+UNIT_BIN = $(BIN_DIR)$(NAME)
+E2E_BIN_DIR = $(abspath $(BIN_DIR)e2e)/
+E2E_BIN = $(E2E_BIN_DIR)ft_ls
+COVER_BIN_DIR = $(BUILD_DIR)coverage/
 SRC = src/
 INC = inc/
 SUITES_DIR = $(SRC)/suites
@@ -41,7 +46,22 @@ MOCKS_DIR = $(SRC)/mocks
 REPORTS_DIR = reports/
 
 
-#----Reports----#
+#----TESTING----#
+TEST_MODE ?= fsanitize
+TEST_FLAGS :=
+TEST_RUNNER :=
+RUN_PREREQUISITES :=
+
+ifeq ($(TEST_MODE),fsanitize)
+TEST_FLAGS := -g -fsanitize=address
+else ifeq ($(TEST_MODE),valgrind)
+TEST_FLAGS := -g
+TEST_RUNNER := valgrind --quiet --vgdb=no --leak-check=full --error-exitcode=99
+RUN_PREREQUISITES := check-valgrind
+else ifneq ($(TEST_MODE),none)
+$(error Invalid TEST_MODE '$(TEST_MODE)'. Expected fsanitize, valgrind or none)
+endif
+
 REPORT_OUTPUT_MODE ?= file
 
 
@@ -58,7 +78,9 @@ ROOT_DIR = ..
 ROOT_SRC = $(ROOT_DIR)/src
 ROOT_INC = $(ROOT_DIR)/inc
 LIBFT_DIR = $(ROOT_DIR)/libft
-LIBFT_LIB = $(LIBFT_DIR)/libft.a
+LIBFT_BUILD_DIR = $(abspath $(BIN_DIR)libft)
+LIBFT_LIB = $(LIBFT_BUILD_DIR)/libft.a
+E2E_LIBFT_LIB = $(E2E_BIN_DIR)libft/libft.a
 
 
 #----INCLUDES----#
@@ -146,17 +168,25 @@ DEPS = $(OBJS:%.o=%.d)
 
 #----- R U L E S -----#
 
-all: setup-cunit $(CUNIT_LIB) $(NAME)
+all: $(NAME)
 
-$(NAME): $(OBJS) $(CUNIT_LIB)
+$(NAME): $(UNIT_BIN)
+	@ln -sfn $(UNIT_BIN) $@
+
+$(UNIT_BIN): $(OBJS) $(CUNIT_LIB) $(LIBFT_LIB)
 	@printf "$(BLUE)Linking objects and creating tester...$(RESET)\n"
-	@$(CC) $(CCFLAGS) $(OBJS) $(CUNIT_LIB) $(LDFLAGS) -lm -o $(NAME)
+	@$(CC) $(CCFLAGS) $(TEST_FLAGS) $(OBJS) $(CUNIT_LIB) $(LDFLAGS) -lm -o $@
 	@echo "$(GREEN)[✓] $(PINK)$(NAME)$(GREEN) created$(RESET)"
 
 $(BIN_DIR)%.o: %.c Makefile
 	@printf "$(CYAN)Compiling test: $(PINK)$(notdir $<)...$(RESET)\n"
 	@mkdir -p $(BIN_DIR)
-	@$(CC) $(CCFLAGS) $(MOCK_CPPFLAGS) $(INCLUDES) -MMD -c $< -o $@
+	@$(CC) $(CCFLAGS) $(TEST_FLAGS) $(MOCK_CPPFLAGS) $(INCLUDES) -MMD -c $< -o $@
+
+$(LIBFT_LIB) $(E2E_LIBFT_LIB): force-libft
+	@$(MAKE) --no-print-directory -C $(LIBFT_DIR) bonus NAME="$@" BINDIR="$(@D)" TEST_FLAGS="$(TEST_FLAGS)"
+
+force-libft:
 
 $(CUNIT_LIB): $(CUNIT_ROOT)/CMakeLists.txt
 	@printf "$(CYAN)Configuring CUnit with CMake...$(RESET)\n"
@@ -164,55 +194,62 @@ $(CUNIT_LIB): $(CUNIT_ROOT)/CMakeLists.txt
 	@printf "$(CYAN)Building CUnit library...$(RESET)\n"
 	@cmake --build $(CUNIT_BUILD_DIR) --target cunit --parallel >/dev/null
 
+$(CUNIT_ROOT)/CMakeLists.txt: | setup-cunit
+
 setup-cunit:
 	@if [ ! -d "$(FRAMEWORKS_DIR)/CUnit" ]; then \
 		git clone --depth 1 https://gitlab.com/cunity/cunit.git $(FRAMEWORKS_DIR)/CUnit >/dev/null || exit 1; \
 	fi
 
 clean:
-	@rm -rf $(BIN_DIR) $(CUNIT_BUILD_DIR)
+	@rm -rf $(BUILD_DIR) $(CUNIT_BUILD_DIR)
+	@rm -f $(NAME)
 	@echo "$(RED)Test binaries deleted$(RESET)\n"
 
 fclean: clean
-	@rm -f $(NAME)
 	@rm -rf $(CUNIT_DIR) $(REPORTS_DIR)
 	@echo "$(RED)Tester deleted$(RESET)\n"
 
 re: fclean all
 
-cover: clean
+cover:
 	@mkdir -p $(REPORTS_DIR)
-	@$(MAKE) --no-print-directory CCFLAGS="$(CCFLAGS) $(COVERAGE_FLAGS)" all
+	@$(MAKE) --no-print-directory TEST_MODE=none BIN_DIR="$(COVER_BIN_DIR)" CCFLAGS="$(CCFLAGS) $(COVERAGE_FLAGS)" "$(COVER_BIN_DIR)$(NAME)"
 	@echo "$(CYAN)Generating $(WHITE_BOLD)coverage reports$(CYAN)...$(RESET)\n"
-	@./tester > /dev/null
-	@$(MAKE) --no-print-directory gcov_report REPORT_OUTPUT_MODE="$(REPORT_OUTPUT_MODE)"
+	@./$(COVER_BIN_DIR)$(NAME) > /dev/null
+	@$(MAKE) --no-print-directory BIN_DIR="$(COVER_BIN_DIR)" gcov_report REPORT_OUTPUT_MODE="$(REPORT_OUTPUT_MODE)"
+	@rm -rf $(COVER_BIN_DIR)
 
 gcov_report:
 	@mkdir -p $(REPORTS_DIR)
 	@gcov -b -o $(BIN_DIR) $(ROOT_SRCS) > /dev/null 2>&1
 	@mv -f *.gcov $(REPORTS_DIR) >/dev/null 2>&1 || true
 	@./generate_coverage_reports.sh "$(REPORT_OUTPUT_MODE)"
-	@$(MAKE) --no-print-directory clean > /dev/null
 	@echo "$(GREEN)[✓] $(PINK)Coverage reports saved in $(REPORTS_DIR)$(GREEN)$(RESET)"
 
-run: all
-	@echo "$(CYAN)Running $(WHITE_BOLD)tests$(CYAN)...$(RESET)\n"
-	@./tester
+check-valgrind:
+	@command -v valgrind >/dev/null || { echo "valgrind is required for TEST_MODE=valgrind" >&2; exit 1; }
 
-e2e:
+run: $(RUN_PREREQUISITES) all
+	@echo "$(CYAN)Running $(WHITE_BOLD)tests$(CYAN)...$(RESET)\n"
+	@$(TEST_RUNNER) ./$(UNIT_BIN)
+
+e2e: $(RUN_PREREQUISITES) $(E2E_LIBFT_LIB)
+	@$(MAKE) --no-print-directory -C $(ROOT_DIR) "$(E2E_BIN)" NAME="$(E2E_BIN)" BIN_DIR="$(E2E_BIN_DIR)" LIBFT_LIB="$(E2E_LIBFT_LIB)" TEST_FLAGS="$(TEST_FLAGS)"
 	@echo "$(CYAN)Running $(WHITE_BOLD)E2E tests$(CYAN)...$(RESET)\n"
 	@rm -rf ./testdir
 	@mkdir -p ./testdir
 	@(cd ./testdir && nc -lkU my_socket.sock > /dev/null) & socket_pid=$$!; \
-	   cp ../ft_ls .; \
-	   ./run_e2e.sh; \
+	   FT_LS_BIN="$(E2E_BIN)" TEST_RUNNER="$(TEST_RUNNER)" ./run_e2e.sh; \
 	   e2e_status=$$?; \
 	   kill $$socket_pid 2>/dev/null || true; \
 	   rm -f ./testdir/my_socket.sock; \
 	   exit $$e2e_status
-	@rm -rf ./ft_ls
 
 .PHONY: all \
+	$(NAME) \
+	force-libft \
+	check-valgrind \
 	clean \
 	fclean \
 	re \
