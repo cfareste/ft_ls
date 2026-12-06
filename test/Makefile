@@ -178,7 +178,7 @@ $(UNIT_BIN): $(OBJS) $(CUNIT_LIB) $(LIBFT_LIB)
 	@$(CC) $(CCFLAGS) $(TEST_FLAGS) $(OBJS) $(CUNIT_LIB) $(LDFLAGS) -lm -o $@
 	@echo "$(GREEN)[✓] $(PINK)$(NAME)$(GREEN) created$(RESET)"
 
-$(BIN_DIR)%.o: %.c Makefile
+$(BIN_DIR)%.o: %.c Makefile | $(CUNIT_LIB)
 	@printf "$(CYAN)Compiling test: $(PINK)$(notdir $<)...$(RESET)\n"
 	@mkdir -p $(BIN_DIR)
 	@$(CC) $(CCFLAGS) $(TEST_FLAGS) $(MOCK_CPPFLAGS) $(INCLUDES) -MMD -c $< -o $@
