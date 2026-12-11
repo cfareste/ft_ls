@@ -131,5 +131,5 @@ void render_padding(size_t width)
         width -= block_size;
     }
     if (width > 0)
-        ft_printf("%s", PADDING_BLOCK + block_size - width);
+        ft_printf("%s", &PADDING_BLOCK[block_size - width]);
 }
